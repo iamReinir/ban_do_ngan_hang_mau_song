@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bản đồ số & Phần mềm Điều phối Ngân hàng Máu sống 24/24 - ĐTN Phòng CSCĐ CA tỉnh Gia Lai</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <style>
+    :root {
+      --primary: #b91c1c;
+      --primary-dark: #7f1d1d;
+      --police-green: #14532d;
+      --police-gold: #ca8a04;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --success: #15803d;
+      --warning: #b45309;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, Arial, sans-serif; }
+    body { background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+    
+    /* Header */
+    header {
+      background: linear-gradient(90deg, var(--police-green) 0%, #166534 55%, var(--primary-dark) 100%);
+      color: #fff;
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 3px solid var(--police-gold);
+      flex-shrink: 0;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .badge-icon {
+      width: 40px; height: 40px; border-radius: 50%;
+      background: #fff; color: var(--primary);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 900; font-size: 18px; border: 2px solid var(--police-gold);
+    }
+    .brand h1 { font-size: 16px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; }
+    .brand p { font-size: 12px; opacity: 0.9; }
+    .header-actions { display: flex; gap: 8px; align-items: center; }
+    .btn {
+      border: none; border-radius: 6px; padding: 7px 12px; font-size: 12.5px;
+      font-weight: 600; cursor: pointer; transition: 0.15s; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-gold { background: var(--police-gold); color: #fff; }
+    .btn-gold:hover { background: #a16207; }
+    .btn-light { background: rgba(255,255,255,0.16); color: #fff; border: 1px solid rgba(255,255,255,0.3); }
+    .btn-light:hover { background: rgba(255,255,255,0.28); }
+    .btn-primary { background: var(--primary); color: #fff; width: 100%; justify-content: center; padding: 9px; font-size: 13px; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-sm { padding: 4px 8px; font-size: 11.5px; border-radius: 4px; }
+    .btn-call { background: #16a34a; color: #fff; text-decoration: none; }
+    .btn-call:hover { background: #15803d; }
+
+    /* Main layout */
+    .workspace { display: flex; flex: 1; overflow: hidden; }
+    .sidebar {
+      width: 410px; background: var(--card); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; overflow: hidden; flex-shrink: 0;
+    }
+    .tabs { display: flex; border-bottom: 1px solid var(--border); background: #f1f5f9; }
+    .tab-btn {
+      flex: 1; padding: 10px 6px; border: none; background: transparent;
+      font-size: 12px; font-weight: 700; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent;
+    }
+    .tab-btn.active { color: var(--primary); background: #fff; border-bottom-color: var(--primary); }
+    .tab-content { display: none; flex: 1; overflow-y: auto; padding: 14px; }
+    .tab-content.active { display: block; }
+
+    /* Form Controls */
+    .control-group { margin-bottom: 11px; }
+    .control-group label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px; color: #334155; }
+    select, input {
+      width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;
+      font-size: 13px; background: #fff;
+    }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .checkbox-row { display: flex; align-items: center; gap: 6px; font-size: 12px; margin-top: 6px; color: #334155; }
+    .checkbox-row input { width: auto; }
+
+    /* Stats bar */
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .stat-card {
+      background: #f8fafc; border: 1px solid var(--border); border-radius: 6px; padding: 8px; text-align: center;
+    }
+    .stat-card .num { font-size: 17px; font-weight: 800; color: var(--primary); }
+    .stat-card .lbl { font-size: 11px; color: var(--muted); }
+
+    /* Donor Cards */
+    .donor-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    .donor-card {
+      border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: #fff;
+      transition: 0.15s; border-left: 4px solid var(--success);
+    }
+    .donor-card.wait { border-left-color: #f59e0b; background: #fffbeb; }
+    .donor-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    .donor-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
+    .donor-name { font-weight: 700; font-size: 13.5px; color: #0f172a; }
+    .blood-pill {
+      background: var(--primary); color: #fff; font-weight: 800; font-size: 12px;
+      padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+    }
+    .donor-meta { font-size: 12px; color: var(--muted); margin-top: 4px; line-height: 1.45; }
+    .donor-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; align-items: center; }
+    .tag { font-size: 11px; padding: 2px 6px; border-radius: 4px; font-weight: 600; }
+    .tag-dist { background: #dbeafe; color: #1e40af; }
+    .tag-ok { background: #dcfce7; color: #166534; }
+    .tag-wait { background: #fef3c7; color: #92400e; }
+    .tag-role { background: #f1f5f9; color: #334155; }
+    .donor-actions { display: flex; gap: 6px; margin-top: 8px; }
+
+    /* Map area */
+    .map-container { flex: 1; position: relative; }
+    #map { width: 100%; height: 100%; z-index: 1; }
+    .map-legend {
+      position: absolute; bottom: 20px; right: 14px; z-index: 999;
+      background: rgba(255,255,255,0.96); padding: 10px 12px; border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.15); font-size: 11.5px; border: 1px solid var(--border);
+    }
+    .legend-item { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; }
+    .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+
+    /* Modal / Guide */
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.6);
+      z-index: 2000; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: #fff; max-width: 780px; width: 100%; max-height: 88vh;
+      border-radius: 10px; overflow: hidden; display: flex; flex-direction: column;
+    }
+    .modal-header {
+      padding: 14px 18px; background: var(--police-green); color: #fff;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .modal-body { padding: 18px; overflow-y: auto; font-size: 13.5px; line-height: 1.6; }
+    .modal-body h3 { color: var(--primary); margin: 12px 0 6px; font-size: 15px; }
+    .modal-body ul { padding-left: 20px; margin-bottom: 10px; }
+    .dispatch-box {
+      background: #f8fafc; border: 1px dashed #94a3b8; border-radius: 6px;
+      padding: 10px; font-size: 12.5px; margin-top: 8px; white-space: pre-line;
+    }
+
+    @media (max-width: 860px) {
+      .workspace { flex-direction: column-reverse; }
+      .sidebar { width: 100%; height: 55%; }
+      .map-container { height: 45%; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="badge-icon">+</div>
+    <div>
+      <h1>Bản đồ số Ngân hàng Máu sống 24/24</h1>
+      <p>Đoàn Thanh niên – Phòng Cảnh sát cơ động – Công an tỉnh Gia Lai</p>
+    </div>
+  </div>
+  <div class="header-actions">
+    <button class="btn btn-gold" onclick="runEmergencyDemo()">⚡ Demo Tình huống Khẩn cấp</button>
+    <button class="btn btn-light" onclick="openGuide()">📘 Thuyết minh & Hướng dẫn</button>
+  </div>
+</header>
+
+<div class="workspace">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('tab-dispatch', this)">🚨 Điều phối 24/24</button>
+      <button class="tab-btn" onclick="switchTab('tab-add', this)">➕ Thêm thành viên</button>
+      <button class="tab-btn" onclick="switchTab('tab-hospitals', this)">🏥 Cơ sở Y tế</button>
+    </div>
+
+    <!-- TAB 1: DISPATCH -->
+    <div id="tab-dispatch" class="tab-content active">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="num" id="stat-total">0</div>
+          <div class="lbl">Thành viên mẫu</div>
+        </div>
+        <div class="stat-card">
+          <div class="num" id="stat-ready" style="color:#15803d;">0</div>
+          <div class="lbl">Sẵn sàng hiến</div>
+        </div>
+        <div class="stat-card">
+          <div class="num" id="stat-found" style="color:#1d4ed8;">0</div>
+          <div class="lbl">Phù hợp bán kính</div>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <label>1. Chọn Bệnh viện / Cơ sở y tế đang cần máu:</label>
+        <select id="hospitalSelect" onchange="searchDonors()"></select>
+      </div>
+
+      <div class="row-2">
+        <div class="control-group">
+          <label>2. Nhóm máu cần:</label>
+          <select id="bloodSelect" onchange="searchDonors()">
+            <option value="ALL">Tất cả nhóm máu</option>
+            <option value="O">Nhóm O (Phổ thông)</option>
+            <option value="A">Nhóm A</option>
+            <option value="B">Nhóm B</option>
+            <option value="AB">Nhóm AB</option>
+            <option value="O-">Nhóm hiếm O-</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label>3. Bán kính tìm kiếm:</label>
+          <select id="radiusSelect" onchange="searchDonors()">
+            <option value="5">Trong vòng 5 km</option>
+            <option value="15" selected>Trong vòng 15 km</option>
+            <option value="30">Trong vòng 30 km</option>
+            <option value="100">Mở rộng 100 km</option>
+            <option value="999">Toàn tỉnh Gia Lai mới</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="checkbox-row">
+        <input type="checkbox" id="onlyReadyCheck" checked onchange="searchDonors()" />
+        <label for="onlyReadyCheck" style="margin:0; cursor:pointer;">Chỉ lọc người đủ 84 ngày giãn cách (Sẵn sàng hiến ngay)</label>
+      </div>
+
+      <div style="margin-top:10px; display:flex; gap:6px;">
+        <button class="btn btn-primary" onclick="searchDonors()">🔍 Lọc & Xếp hạng theo khoảng cách gần nhất</button>
+      </div>
+
+      <div id="dispatchMessageBox" class="dispatch-box" style="display:none;"></div>
+
+      <div class="donor-list" id="donorList"></div>
+    </div>
+
+    <!-- TAB 2: ADD DONOR -->
+    <div id="tab-add" class="tab-content">
+      <p style="font-size:12px; color:var(--muted); margin-bottom:10px;">
+        Nhập nhanh thông tin ĐVTN Phòng CSCĐ hoặc Cựu ĐVTN đã về công tác/cư trú tại các xã, phường sau 02 năm (dữ liệu lưu trực tiếp trên trình duyệt để mô phỏng).
+      </p>
+      <div class="control-group">
+        <label>Họ và tên / Cấp bậc:</label>
+        <input type="text" id="newName" placeholder="VD: Hạ sĩ Nguyễn Văn Nam" />
+      </div>
+      <div class="row-2">
+        <div class="control-group">
+          <label>Nhóm máu:</label>
+          <select id="newBlood">
+            <option value="O">O</option>
+            <option value="A">A</option>
+            <option value="B">B</option>
+            <option value="AB">AB</option>
+            <option value="O-">O-</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label>Phân loại lực lượng:</label>
+          <select id="newRole">
+            <option value="ĐVTN Phòng CSCĐ">ĐVTN Phòng CSCĐ</option>
+            <option value="Cựu ĐVTN tại địa phương">Cựu ĐVTN (Sau 02 năm)</option>
+            <option value="ĐVTN Xã/Phường phối hợp">ĐVTN Xã/Phường</option>
+          </select>
+        </div>
+      </div>
+      <div class="row-2">
+        <div class="control-group">
+          <label>Số điện thoại trực:</label>
+          <input type="text" id="newPhone" placeholder="09xx.xxx.xxx" />
+        </div>
+        <div class="control-group">
+          <label>Ngày hiến gần nhất:</label>
+          <input type="date" id="newLastDate" />
+        </div>
+      </div>
+      <div class="control-group">
+        <label>Địa bàn xã/phường cư trú:</label>
+        <input type="text" id="newAddress" placeholder="VD: Xã Ia Hrung / Phường Pleiku..." />
+      </div>
+      <div class="row-2">
+        <div class="control-group">
+          <label>Vĩ độ (Lat):</label>
+          <input type="number" step="0.0001" id="newLat" value="13.9820" />
+        </div>
+        <div class="control-group">
+          <label>Kinh độ (Lng):</label>
+          <input type="number" step="0.0001" id="newLng" value="107.9950" />
+        </div>
+      </div>
+      <p style="font-size:11.5px; color:#1d4ed8; margin-bottom:8px;">
+        💡 Mẹo: Bạn có thể bấm trực tiếp vào một điểm bất kỳ trên bản đồ để tự động lấy tọa độ Vĩ độ/Kinh độ!
+      </p>
+      <button class="btn btn-primary" onclick="addNewDonor()">💾 Lưu vào Bản đồ số</button>
+    </div>
+
+    <!-- TAB 3: HOSPITALS -->
+    <div id="tab-hospitals" class="tab-content">
+      <p style="font-size:12px; color:var(--muted); margin-bottom:8px;">
+        Danh sách các cơ sở y tế tuyến tỉnh, quân đội và tuyến xã trên địa bàn tỉnh Gia Lai mới được tích hợp sẵn tọa độ:
+      </p>
+      <div id="hospitalDirectory" class="donor-list"></div>
+    </div>
+  </aside>
+
+  <!-- MAP -->
+  <main class="map-container">
+    <div id="map"></div>
+    <div class="map-legend">
+      <div style="font-weight:700; margin-bottom:5px; color:#0f172a;">CHÚ GIẢI BẢN ĐỒ SỐ</div>
+      <div class="legend-item"><span class="dot" style="background:#dc2626; border:2px solid #fff; box-shadow:0 0 0 1px #dc2626;"></span> Bệnh viện / Cơ sở y tế</div>
+      <div class="legend-item"><span class="dot" style="background:#16a34a;"></span> ĐVTN / Cựu ĐVTN Sẵn sàng hiến</div>
+      <div class="legend-item"><span class="dot" style="background:#f59e0b;"></span> Đang chờ đủ 84 ngày giãn cách</div>
+      <div class="legend-item"><span class="dot" style="background:rgba(220,38,38,0.2); border:1px solid #dc2626;"></span> Vùng bán kính điều phối khẩn cấp</div>
+    </div>
+  </main>
+</div>
+
+<!-- GUIDE MODAL -->
+<div class="modal-backdrop" id="guideModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <strong>THUYẾT MINH & HƯỚNG DẪN VẬN HÀNH BẢN ĐỒ SỐ NGÂN HÀNG MÁU SỐNG</strong>
+      <button class="btn btn-sm btn-light" onclick="closeGuide()">✕ Đóng</button>
+    </div>
+    <div class="modal-body">
+      <h3>1. Mục tiêu giải pháp phần mềm & bản đồ số (Kinh phí 0 đồng)</h3>
+      <p>Phần mềm mô phỏng hệ thống điều phối <strong>Ngân hàng máu sống 24/24 của Đoàn Thanh niên – Phòng Cảnh sát cơ động – Công an tỉnh Gia Lai</strong>. Giải pháp giải quyết bài toán địa bàn tỉnh Gia Lai mới rất rộng (kết nối từ khu vực cao nguyên miền núi đến vùng duyên hải), giúp Tổ trực ban xác định ngay chiến sĩ tại đơn vị hoặc <strong>cựu đoàn viên đã hoàn thành nghĩa vụ/khóa học về cư trú tại các xã, phường sau 02 năm</strong> đang ở gần cơ sở y tế cần máu nhất.</p>
+
+      <h3>2. Các tính năng cốt lõi đã tích hợp</h3>
+      <ul>
+        <li><strong>Định vị 02 lớp dữ liệu trực quan:</strong> Lớp điểm tiếp nhận y tế (Bệnh viện Đa khoa tỉnh, Bệnh viện Quân y 211, Bệnh viện Đa khoa khu vực, Trung tâm Y tế và Trạm Y tế cấp xã) và Lớp thành viên Ngân hàng máu sống.</li>
+        <li><strong>Thuật toán tính khoảng cách & khoanh vùng bán kính:</strong> Tự động tính khoảng cách đường chim bay (công thức Haversine) từ từng thành viên tới bệnh viện đang cần máu, xếp hạng ưu tiên từ gần nhất đến xa nhất theo các mốc <strong>5 km – 15 km – 30 km – Toàn tỉnh</strong>.</li>
+        <li><strong>Tự động kiểm tra an toàn y tế (Quy tắc 84 ngày):</strong> Căn cứ ngày hiến máu gần nhất của từng thành viên, hệ thống tự động tính số ngày đã nghỉ (theo Thông tư 26/2013/TT-BYT, tối thiểu 84 ngày giữa 2 lần hiến máu toàn phần) để cảnh báo trạng thái <em>"Sẵn sàng hiến"</em> hoặc <em>"Chờ đủ 84 ngày"</em>.</li>
+        <li><strong>Tạo lệnh điều động & Gọi trực tiếp 1 chạm:</strong> Tự động soạn sẵn tin nhắn điều phối khẩn cấp kèm thông tin bệnh viện, nhóm máu và số điện thoại trực ban để gửi nhanh qua Zalo/SMS.</li>
+      </ul>
+
+      <h3>3. Hướng dẫn thao tác demo & trình bày Đề án</h3>
+      <ul>
+        <li><strong>Bước 1:</strong> Bấm nút <strong>"⚡ Demo Tình huống Khẩn cấp"</strong> trên thanh tiêu đề để mô phỏng một ca cấp cứu thực tế (ví dụ: Bệnh viện Đa khoa tỉnh Gia Lai cần gấp nhóm máu O trong bán kính 15 km).</li>
+        <li><strong>Bước 2:</strong> Quan sát vòng tròn khoanh vùng trên bản đồ; danh sách bên trái tự động xếp hạng các chiến sĩ và cựu ĐVTN ở gần nhất lên đầu kèm khoảng cách (km) và nút gọi điện trực tiếp.</li>
+        <li><strong>Bước 3:</strong> Chuyển sang thẻ <strong>"➕ Thêm thành viên"</strong> và bấm vào một vị trí bất kỳ trên bản đồ để thử nghiệm cập nhật địa bàn mới của cựu đoàn viên sau 02 năm xuất ngũ/tốt nghiệp về địa phương.</li>
+      </ul>
+      <p style="font-size:12px; color:#64748b; margin-top:12px;"><em>Lưu ý chuyên môn: Dữ liệu thành viên trong tệp này là dữ liệu mô phỏng phục vụ trình bày Đề án. Khi triển khai thực tế, việc khám sàng lọc và lấy máu phải do cơ sở y tế có thẩm quyền thực hiện.</em></p>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Danh sách cơ sở y tế mẫu trên địa bàn tỉnh Gia Lai mới
+  const hospitals = [
+    { id: "BV1", name: "Bệnh viện Đa khoa tỉnh Gia Lai", level: "Tuyến tỉnh", address: "132 Tôn Thất Tùng, TP. Pleiku (cũ), Gia Lai", phone: "0269.3874.115", lat: 13.9789, lng: 108.0195 },
+    { id: "BV2", name: "Bệnh viện Quân y 211", level: "Tuyến Quân khu / Tỉnh", address: "Đường Phạm Văn Đồng, Pleiku, Gia Lai", phone: "0269.3824.211", lat: 13.9965, lng: 108.0062 },
+    { id: "BV3", name: "Bệnh viện Nhi tỉnh Gia Lai", level: "Tuyến tỉnh", address: "Đường Trường Chinh, Pleiku, Gia Lai", phone: "0269.3717.115", lat: 13.9522, lng: 108.0158 },
+    { id: "BV4", name: "TTYT khu vực Ia Grai / Trạm Y tế xã Ia Hrung", level: "Tuyến cơ sở / Xã", address: "Xã Ia Hrung, tỉnh Gia Lai", phone: "0269.3845.115", lat: 13.9855, lng: 107.8820 },
+    { id: "BV5", name: "Bệnh viện Đa khoa khu vực An Khê", level: "Tuyến khu vực", address: "Phường An Khê, tỉnh Gia Lai", phone: "0269.3832.115", lat: 13.9531, lng: 108.6578 },
+    { id: "BV6", name: "Bệnh viện Đa khoa khu vực Ayun Pa", level: "Tuyến khu vực", address: "Phường Ayun Pa, tỉnh Gia Lai", phone: "0269.3852.115", lat: 13.3934, lng: 108.4425 },
+    { id: "BV7", name: "TTYT khu vực Chư Sê", level: "Tuyến cơ sở", address: "Xã Chư Sê, tỉnh Gia Lai", phone: "0269.3851.115", lat: 13.7438, lng: 108.0754 },
+    { id: "BV8", name: "Bệnh viện Đa khoa tỉnh (Cơ sở Đông Gia Lai / Quy Nhơn)", level: "Tuyến tỉnh", address: "106 Nguyễn Huệ, Quy Nhơn, Gia Lai", phone: "0256.3822.184", lat: 13.7705, lng: 109.2286 },
+    { id: "BV9", name: "Bệnh viện Đa khoa khu vực Bồng Sơn", level: "Tuyến khu vực", address: "Hoài Nhơn, tỉnh Gia Lai", phone: "0256.3861.115", lat: 14.4342, lng: 109.0285 }
+  ];
+
+  // Hàm tạo ngày cách đây N ngày
+  function daysAgo(n) {
+    const d = new Date();
+    d.setDate(d.getDate() - n);
+    return d.toISOString().split('T')[0];
+  }
+
+  // Dữ liệu thành viên mẫu (bao gồm ĐVTN Phòng CSCĐ tại đơn vị và Cựu ĐVTN sau 02 năm về địa phương)
+  let donors = [
+    { id: "TV01", name: "Thượng úy Trần Minh Quân", blood: "O", role: "ĐVTN Phòng CSCĐ", phone: "0914.111.201", address: "Doanh trại Phòng CSCĐ, Pleiku", lastDate: daysAgo(110), lat: 13.9845, lng: 108.0110 },
+    { id: "TV02", name: "Hạ sĩ Nguyễn Hoàng Phúc", blood: "O", role: "ĐVTN Phòng CSCĐ", phone: "0914.111.202", address: "Doanh trại Phòng CSCĐ, Pleiku", lastDate: daysAgo(95), lat: 13.9830, lng: 108.0125 },
+    { id: "TV03", name: "Binh nhất Rơ Châm H'Linh", blood: "A", role: "ĐVTN Phòng CSCĐ", phone: "0914.111.203", address: "Phường Diên Hồng, Gia Lai", lastDate: daysAgo(140), lat: 13.9720, lng: 108.0040 },
+    { id: "TV04", name: "Cựu ĐVTN Lê Văn Cường (Khóa 2024)", blood: "O", role: "Cựu ĐVTN tại địa phương", phone: "0985.222.304", address: "Xã Ia Hrung, Gia Lai", lastDate: daysAgo(120), lat: 13.9810, lng: 107.8910 },
+    { id: "TV05", name: "Cựu ĐVTN Kpă Thái (Khóa 2024)", blood: "B", role: "Cựu ĐVTN tại địa phương", phone: "0985.222.305", address: "Xã Chư Sê, Gia Lai", lastDate: daysAgo(98), lat: 13.7510, lng: 108.0710 },
+    { id: "TV06", name: "Trung sĩ Võ Thành Đạt", blood: "O-", role: "ĐVTN Phòng CSCĐ", phone: "0914.111.206", address: "Phường Thống Nhất, Gia Lai", lastDate: daysAgo(160), lat: 14.0012, lng: 108.0085 },
+    { id: "TV07", name: "Cựu ĐVTN Đinh Hoàng Anh (Khóa 2024)", blood: "AB", role: "Cựu ĐVTN tại địa phương", phone: "0985.222.307", address: "Phường An Khê, Gia Lai", lastDate: daysAgo(105), lat: 13.9580, lng: 108.6510 },
+    { id: "TV08", name: "Cựu ĐVTN Phạm Quốc Bảo (Khóa 2024)", blood: "O", role: "Cựu ĐVTN tại địa phương", phone: "0985.222.308", address: "Phường Ayun Pa, Gia Lai", lastDate: daysAgo(45), lat: 13.3980, lng: 108.4390 },
+    { id: "TV09", name: "Binh nhất Nguyễn Tấn Tài", blood: "B", role: "ĐVTN Phòng CSCĐ", phone: "0914.111.209", address: "Doanh trại Phòng CSCĐ, Pleiku", lastDate: daysAgo(30), lat: 13.9860, lng: 108.0140 },
+    { id: "TV10", name: "Cựu ĐVTN Huỳnh Minh Triết (Khóa 2024)", blood: "O", role: "Cựu ĐVTN tại địa phương", phone: "0985.222.310", address: "Phường Quy Nhơn, Gia Lai", lastDate: daysAgo(130), lat: 13.7760, lng: 109.2210 },
+    { id: "TV11", name: "Cựu ĐVTN Võ Ngọc Sơn (Khóa 2024)", blood: "A", role: "Cựu ĐVTN tại địa phương", phone: "0985.222.311", address: "Phường Hoài Nhơn, Gia Lai", lastDate: daysAgo(92), lat: 14.4390, lng: 109.0210 },
+    { id: "TV12", name: "ĐVTN Siu H'Nga (Đoàn xã phối hợp)", blood: "O", role: "ĐVTN Xã/Phường phối hợp", phone: "0977.333.412", address: "Xã Ia Hrung, Gia Lai", lastDate: daysAgo(200), lat: 13.9910, lng: 107.8750 }
+  ];
+
+  // Khởi tạo bản đồ Leaflet
+  const map = L.map('map').setView([13.9789, 108.0195], 11);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 18,
+    attribution: '&copy; OpenStreetMap | Bản đồ số Ngân hàng Máu sống Gia Lai'
+  }).addTo(map);
+
+  let hospitalLayer = L.layerGroup().addTo(map);
+  let donorLayer = L.layerGroup().addTo(map);
+  let radiusCircle = null;
+
+  // Click bản đồ để lấy tọa độ khi thêm thành viên mới
+  map.on('click', function(e) {
+    document.getElementById('newLat').value = e.latlng.lat.toFixed(5);
+    document.getElementById('newLng').value = e.latlng.lng.toFixed(5);
+  });
+
+  // Công thức Haversine tính khoảng cách km
+  function calcDistanceKm(lat1, lon1, lat2, lon2) {
+    const R = 6371;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+              Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+              Math.sin(dLon/2) * Math.sin(dLon/2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  // Kiểm tra trạng thái 84 ngày
+  function checkDonorStatus(lastDateStr) {
+    if (!lastDateStr) return { ready: true, daysPassed: 999, daysLeft: 0 };
+    const last = new Date(lastDateStr);
+    const now = new Date();
+    const diffDays = Math.floor((now - last) / (1000 * 60 * 60 * 24));
+    if (diffDays >= 84) {
+      return { ready: true, daysPassed: diffDays, daysLeft: 0 };
+    }
+    return { ready: false, daysPassed: diffDays, daysLeft: 84 - diffDays };
+  }
+
+  function initUI() {
+    const hSelect = document.getElementById('hospitalSelect');
+    const hDir = document.getElementById('hospitalDirectory');
+    hSelect.innerHTML = '';
+    hDir.innerHTML = '';
+    hospitalLayer.clearLayers();
+
+    const hospIcon = L.divIcon({
+      className: 'custom-hosp-icon',
+      html: `<div style="background:#dc2626;color:#fff;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.4);">+</div>`,
+      iconSize: [28, 28],
+      iconAnchor: [14, 14]
+    });
+
+    hospitals.forEach(h => {
+      const opt = document.createElement('option');
+      opt.value = h.id;
+      opt.textContent = `${h.name} (${h.level})`;
+      hSelect.appendChild(opt);
+
+      L.marker([h.lat, h.lng], { icon: hospIcon })
+        .bindPopup(`<strong>🏥 ${h.name}</strong><br/>Cấp: ${h.level}<br/>Địa chỉ: ${h.address}<br/>Trực cấp cứu: <b>${h.phone}</b>`)
+        .addTo(hospitalLayer);
+
+      const card = document.createElement('div');
+      card.className = 'donor-card';
+      card.style.borderLeftColor = '#dc2626';
+      card.innerHTML = `
+        <div class="donor-top">
+          <div class="donor-name">${h.name}</div>
+          <span class="tag tag-dist">${h.level}</span>
+        </div>
+        <div class="donor-meta">📍 ${h.address}<br/>📞 Trực cấp cứu: <strong>${h.phone}</strong></div>
+        <div class="donor-actions">
+          <button class="btn btn-sm btn-primary" style="width:auto;" onclick="selectHospitalAndDispatch('${h.id}')">🚨 Chọn điểm này để điều phối</button>
+        </div>
+      `;
+      hDir.appendChild(card);
+    });
+
+    document.getElementById('newLastDate').value = daysAgo(100);
+    searchDonors();
+  }
+
+  function selectHospitalAndDispatch(hospId) {
+    document.getElementById('hospitalSelect').value = hospId;
+    switchTab('tab-dispatch', document.querySelectorAll('.tab-btn')[0]);
+    searchDonors();
+  }
+
+  function searchDonors() {
+    const hospId = document.getElementById('hospitalSelect').value;
+    const bloodFilter = document.getElementById('bloodSelect').value;
+    const radiusKm = parseFloat(document.getElementById('radiusSelect').value);
+    const onlyReady = document.getElementById('onlyReadyCheck').checked;
+
+    const hosp = hospitals.find(h => h.id === hospId) || hospitals[0];
+
+    // Cập nhật thống kê tổng
+    document.getElementById('stat-total').textContent = donors.length;
+    const readyCount = donors.filter(d => checkDonorStatus(d.lastDate).ready).length;
+    document.getElementById('stat-ready').textContent = readyCount;
+
+    // Vẽ vòng tròn bán kính trên bản đồ
+    if (radiusCircle) map.removeLayer(radiusCircle);
+    if (radiusKm < 500) {
+      radiusCircle = L.circle([hosp.lat, hosp.lng], {
+        color: '#dc2626',
+        fillColor: '#ef4444',
+        fillOpacity: 0.12,
+        weight: 1.5,
+        radius: radiusKm * 1000
+      }).addTo(map);
+      map.fitBounds(radiusCircle.getBounds(), { padding: [30, 30] });
+    } else {
+      map.setView([13.85, 108.55], 8);
+    }
+
+    // Tính khoảng cách và lọc
+    const enriched = donors.map(d => {
+      const dist = calcDistanceKm(hosp.lat, hosp.lng, d.lat, d.lng);
+      const status = checkDonorStatus(d.lastDate);
+      return { ...d, dist, status };
+    }).filter(d => {
+      const matchBlood = (bloodFilter === 'ALL') || (d.blood === bloodFilter);
+      const matchDist = d.dist <= radiusKm;
+      const matchReady = !onlyReady || d.status.ready;
+      return matchBlood && matchDist && matchReady;
+    }).sort((a, b) => a.dist - b.dist);
+
+    document.getElementById('stat-found').textContent = enriched.length;
+
+    // Render markers thành viên
+    donorLayer.clearLayers();
+    enriched.forEach(d => {
+      const bg = d.status.ready ? '#16a34a' : '#f59e0b';
+      const icon = L.divIcon({
+        className: 'custom-donor-icon',
+        html: `<div style="background:${bg};color:#fff;padding:2px 6px;border-radius:12px;font-weight:800;font-size:11px;border:2px solid #fff;box-shadow:0 2px 5px rgba(0,0,0,0.35);white-space:nowrap;">${d.blood} • ${d.dist.toFixed(1)}km</div>`,
+        iconSize: [68, 24],
+        iconAnchor: [34, 12]
+      });
+      L.marker([d.lat, d.lng], { icon })
+        .bindPopup(`
+          <strong>🩸 ${d.name}</strong> (Nhóm ${d.blood})<br/>
+          Lực lượng: ${d.role}<br/>
+          Địa bàn: ${d.address}<br/>
+          Cách ${hosp.name}: <b>${d.dist.toFixed(1)} km</b><br/>
+          Trạng thái: <b>${d.status.ready ? '✅ Sẵn sàng hiến' : '⏳ Chờ đủ 84 ngày (còn ' + d.status.daysLeft + ' ngày)'}</b><br/>
+          SĐT: <a href="tel:${d.phone}">${d.phone}</a>
+        `)
+        .addTo(donorLayer);
+    });
+
+    // Render danh sách bên trái
+    const listEl = document.getElementById('donorList');
+    listEl.innerHTML = '';
+
+    if (enriched.length === 0) {
+      listEl.innerHTML = `<div style="padding:14px; text-align:center; color:var(--muted); font-size:13px; background:#f8fafc; border-radius:8px; border:1px dashed #cbd5e1;">
+        Không tìm thấy thành viên phù hợp trong bán kính <b>${radiusKm} km</b>.<br/>Hãy thử mở rộng bán kính lên 30 km hoặc 100 km.
+      </div>`;
+      return;
+    }
+
+    enriched.forEach((d, idx) => {
+      const card = document.createElement('div');
+      card.className = `donor-card ${d.status.ready ? '' : 'wait'}`;
+      card.innerHTML = `
+        <div class="donor-top">
+          <div class="donor-name">#${idx + 1}. ${d.name}</div>
+          <span class="blood-pill">Nhóm ${d.blood}</span>
+        </div>
+        <div class="donor-meta">
+          📍 ${d.address}<br/>
+          📞 SĐT: <strong>${d.phone}</strong> • Hiến gần nhất: ${d.lastDate} (${d.status.daysPassed} ngày trước)
+        </div>
+        <div class="donor-tags">
+          <span class="tag tag-dist">📏 Cách ${d.dist.toFixed(1)} km</span>
+          <span class="tag ${d.status.ready ? 'tag-ok' : 'tag-wait'}">
+            ${d.status.ready ? '✅ Sẵn sàng hiến' : `⏳ Chờ ${d.status.daysLeft} ngày nữa`}
+          </span>
+          <span class="tag tag-role">${d.role}</span>
+        </div>
+        <div class="donor-actions">
+          <a class="btn btn-sm btn-call" href="tel:${d.phone}">📞 Gọi điều động</a>
+          <button class="btn btn-sm" style="background:#e2e8f0; color:#0f172a;" onclick="generateOrder('${d.name}', '${d.blood}', '${d.dist.toFixed(1)}', '${hosp.name}', '${hosp.address}')">📋 Tạo lệnh SMS/Zalo</button>
+          <button class="btn btn-sm" style="background:#dbeafe; color:#1e40af;" onclick="focusMember(${d.lat}, ${d.lng})">🗺️ Xem vị trí</button>
+        </div>
+      `;
+      listEl.appendChild(card);
+    });
+  }
+
+  function focusMember(lat, lng) {
+    map.setView([lat, lng], 14);
+  }
+
+  function generateOrder(donorName, blood, dist, hospName, hospAddr) {
+    const box = document.getElementById('dispatchMessageBox');
+    box.style.display = 'block';
+    box.textContent = `[LỆNH ĐIỀU ĐỘNG KHẨN CẤP - NGÂN HÀNG MÁU SỐNG ĐTN PHÒNG CSCĐ GIA LAI]
+Kính gửi đ/c ${donorName} (Nhóm máu ${blood}):
+Hiện ${hospName} (${hospAddr}) đang cần tiếp nhận máu cấp cứu nhóm ${blood}. Vị trí của đ/c cách cơ sở y tế khoảng ${dist} km.
+Đề nghị đ/c xác nhận khả năng cơ động và liên hệ ngay Trực ban Ngân hàng máu sống để được hướng dẫn thủ tục sàng lọc!`;
+  }
+
+  function addNewDonor() {
+    const name = document.getElementById('newName').value.trim();
+    const blood = document.getElementById('newBlood').value;
+    const role = document.getElementById('newRole').value;
+    const phone = document.getElementById('newPhone').value.trim();
+    const lastDate = document.getElementById('newLastDate').value;
+    const address = document.getElementById('newAddress').value.trim();
+    const lat = parseFloat(document.getElementById('newLat').value);
+    const lng = parseFloat(document.getElementById('newLng').value);
+
+    if (!name || !phone || !address || isNaN(lat) || isNaN(lng)) {
+      alert("Vui lòng nhập đầy đủ Họ tên, SĐT, Địa bàn và Tọa độ!");
+      return;
+    }
+
+    donors.unshift({
+      id: "TV" + (donors.length + 1),
+      name, blood, role, phone, address, lastDate, lat, lng
+    });
+
+    alert(`Đã thêm thành công "${name}" vào Bản đồ số Ngân hàng máu sống!`);
+    switchTab('tab-dispatch', document.querySelectorAll('.tab-btn')[0]);
+    document.getElementById('radiusSelect').value = "999";
+    document.getElementById('bloodSelect').value = "ALL";
+    searchDonors();
+    map.setView([lat, lng], 13);
+  }
+
+  function runEmergencyDemo() {
+    switchTab('tab-dispatch', document.querySelectorAll('.tab-btn')[0]);
+    document.getElementById('hospitalSelect').value = "BV1";
+    document.getElementById('bloodSelect').value = "O";
+    document.getElementById('radiusSelect').value = "15";
+    document.getElementById('onlyReadyCheck').checked = true;
+    searchDonors();
+    generateOrder("Thượng úy Trần Minh Quân", "O", "1.1", "Bệnh viện Đa khoa tỉnh Gia Lai", "132 Tôn Thất Tùng, Pleiku, Gia Lai");
+  }
+
+  function switchTab(tabId, btnEl) {
+    document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+    document.getElementById(tabId).classList.add('active');
+    btnEl.classList.add('active');
+  }
+
+  function openGuide() {
+    document.getElementById('guideModal').classList.add('open');
+  }
+  function closeGuide() {
+    document.getElementById('guideModal').classList.remove('open');
+  }
+
+  initUI();
+</script>
+</body>
+</html>
