@@ -26,8 +26,6 @@
     border: none; padding: 7px 12px; border-radius: 6px; font-size: 12.5px; font-weight: 600;
     cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: all 0.15s;
   }
-  .btn-demo { background: #facc15; color: #7f1d1d; }
-  .btn-demo:hover { background: #fde047; }
   .btn-sync { background: #10b981; color: #fff; }
   .btn-sync:hover { background: #059669; }
   .btn-light { background: rgba(255,255,255,0.16); color: #fff; border: 1px solid rgba(255,255,255,0.3); }
@@ -120,6 +118,18 @@
   .legend-item { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; }
   .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
 
+  .coord-bar {
+    position: absolute; bottom: 20px; left: 424px; z-index: 800;
+    display: flex; gap: 8px; align-items: center;
+    background: rgba(255,255,255,0.96); padding: 8px 10px; border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.18); border: 1px solid #e5e7eb; font-size: 12px;
+  }
+  .coord-item { display: flex; align-items: center; gap: 4px; color: #374151; font-weight: 600; }
+  .coord-item input {
+    width: 88px; padding: 4px 6px; font-size: 12px; font-family: monospace;
+    border: 1px solid #d1d5db; border-radius: 4px; background: #f9fafb; color: #b91c1c;
+  }
+
   .modal-backdrop {
     position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: none;
     align-items: center; justify-content: center; z-index: 2000; padding: 16px;
@@ -145,6 +155,7 @@
     .main { flex-direction: column; }
     .sidebar { width: 100%; height: 54%; }
     #map { height: 46%; }
+    .coord-bar { left: 14px; bottom: 12px; }
   }
 </style>
 </head>
@@ -161,7 +172,6 @@
   <div class="header-actions">
     <button class="btn btn-light" onclick="openSheetConfig()">⚙️ Đổi Sheet</button>
     <button class="btn btn-sync" onclick="loadAllSheets(true)">🔄 Tải lại từ Google Sheets</button>
-    <button class="btn btn-demo" onclick="runEmergencyDemo()">⚡ Demo Khẩn cấp</button>
     <button class="btn btn-light" onclick="openModal('guideModal')">📘 Hướng dẫn</button>
   </div>
 </header>
@@ -250,6 +260,11 @@
   </div>
 
   <div id="map"></div>
+
+  <div class="coord-bar">
+    <div class="coord-item">Vĩ độ (Lat): <input type="text" id="cursorLat" value="--" readonly title="Di chuột trên bản đồ để lấy vĩ độ"></div>
+    <div class="coord-item">Kinh độ (Lng): <input type="text" id="cursorLng" value="--" readonly title="Di chuột trên bản đồ để lấy kinh độ"></div>
+  </div>
 
   <div class="legend">
     <div style="font-weight:700; margin-bottom:5px; color:#111827;">CHÚ GIẢI BẢN ĐỒ SỐ</div>
@@ -616,6 +631,14 @@
 
     hospitalLayer.addTo(map);
     donorLayer.addTo(map);
+
+    map.on('mousemove', e => showCoords(e.latlng));
+    map.on('click', e => showCoords(e.latlng));
+  }
+
+  function showCoords(latlng) {
+    document.getElementById('cursorLat').value = latlng.lat.toFixed(5);
+    document.getElementById('cursorLng').value = latlng.lng.toFixed(5);
   }
 
   function populateHospitalSelect() {
@@ -821,20 +844,6 @@
     el.select();
     document.execCommand('copy');
     showToast('✔ Đã sao chép lệnh điều động vào bộ nhớ tạm!');
-  }
-
-  function runEmergencyDemo() {
-    if (!hospitals[0]) {
-      showToast('⚠️ Chưa có dữ liệu cơ sở y tế từ Google Sheets!');
-      return;
-    }
-    switchTab('dispatch');
-    document.getElementById('hospitalSelect').value = hospitals[0].id;
-    document.getElementById('bloodFilter').value = 'O';
-    document.getElementById('statusFilter').value = 'READY';
-    document.getElementById('roleFilter').value = 'ALL';
-    setRadius(15);
-    showToast('🚨 DEMO: Cấp cứu cần máu nhóm O tại ' + hospitals[0].name + ' (Bán kính 15 km)');
   }
 
   function switchTab(tabName) {
