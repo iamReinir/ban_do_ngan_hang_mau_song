@@ -6,7 +6,6 @@
 <title>Bản đồ số Ngân hàng máu sống - ĐTN Phòng CSCĐ Gia Lai (Tích hợp Excel & Google Sheets)</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, Arial, sans-serif; }
   body { display: flex; flex-direction: column; height: 100vh; background: #f0f2f5; color: #1f2937; overflow: hidden; }
@@ -160,7 +159,7 @@
     </div>
   </div>
   <div class="header-actions">
-    <button class="btn btn-sync" onclick="switchTab('sync')">📊 Nạp Excel / Google Sheets</button>
+    <button class="btn btn-sync" onclick="loadAllSheets(true)">🔄 Tải lại từ Google Sheets</button>
     <button class="btn btn-demo" onclick="runEmergencyDemo()">⚡ Demo Khẩn cấp</button>
     <button class="btn btn-light" onclick="openModal('guideModal')">📘 Hướng dẫn</button>
   </div>
@@ -170,8 +169,11 @@
   <div class="sidebar">
     <div class="tabs">
       <div class="tab active" id="tab-dispatch" onclick="switchTab('dispatch')">🚨 Điều phối 24/24</div>
-      <div class="tab" id="tab-sync" onclick="switchTab('sync')">📂 Excel / Sheets</div>
-      <div class="tab" id="tab-add" onclick="switchTab('add')">➕ Thêm nhanh</div>
+      <div class="tab" id="tab-hospitals" onclick="switchTab('hospitals')">🏥 Cơ sở Y tế</div>
+    </div>
+
+    <div id="syncStatus" style="font-size:11.5px; color:#4b5563; background:#f9fafb; border-bottom:1px solid #e5e7eb; padding:6px 14px;">
+      ⏳ Đang tải dữ liệu từ Google Sheets...
     </div>
 
     <!-- PANEL 1: ĐIỀU PHỐI -->
@@ -237,93 +239,12 @@
       <div id="donorList"></div>
     </div>
 
-    <!-- PANEL 2: NẠP EXCEL / GOOGLE SHEETS -->
-    <div class="panel" id="panel-sync">
-      <div class="sync-box">
-        <h4>📗 Cách 1: Đọc trực tiếp tệp Excel (.xlsx, .xls, .csv)</h4>
-        <p>Chọn tệp <b>Du_lieu_mau_Ngan_hang_mau_song_Gia_Lai.xlsx</b> hoặc tệp danh sách của đơn vị. Hệ thống tự động đọc các cột Họ tên, Nhóm máu, SĐT, Tọa độ, Ngày hiến gần nhất.</p>
-        <div class="drop-zone" id="dropZone" onclick="document.getElementById('excelFileInput').click()">
-          <div style="font-size:22px; margin-bottom:4px;">📁</div>
-          <div style="font-weight:700; font-size:13px; color:#b91c1c;">Nhấp chọn tệp Excel / CSV hoặc kéo thả vào đây</div>
-          <div style="font-size:11.5px; color:#6b7280; margin-top:3px;">Hỗ trợ định dạng .xlsx, .xls, .csv (Tự động nhận diện sheet thành viên & cơ sở y tế)</div>
-        </div>
-        <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleExcelFile(event)">
-      </div>
-
-      <div class="sync-box">
-        <h4>🌐 Cách 2: Đồng bộ trực tiếp từ Google Sheets (Online)</h4>
-        <p>Dán đường dẫn Google Sheets đã bật chế độ <i>"Bất kỳ ai có đường liên kết đều có thể xem"</i> hoặc <i>"Xuất bản lên web (CSV)"</i> để nạp dữ liệu trực tuyến:</p>
-        <div class="form-group">
-          <input type="text" id="gsheetUrl" placeholder="https://docs.google.com/spreadsheets/d/...">
-        </div>
-        <button class="btn btn-sync" style="width:100%; justify-content:center;" onclick="syncGoogleSheet()">🔄 Tải dữ liệu từ Google Sheets ngay</button>
-      </div>
-
-      <div class="sync-box">
-        <h4>💾 Xuất dữ liệu hiện tại ra tệp Excel (.xlsx)</h4>
-        <p>Tải toàn bộ danh sách thành viên hiện có trên bản đồ (bao gồm các thành viên vừa thêm mới) về máy dưới dạng tệp Excel chuẩn:</p>
-        <div style="display:flex; gap:8px;">
-          <button class="btn btn-light" style="flex:1; color:#1f2937; border-color:#d1d5db; background:#fff; justify-content:center;" onclick="exportToExcel()">⬇️ Xuất tệp Excel (.xlsx)</button>
-          <button class="btn btn-light" style="color:#b91c1c; border-color:#fecaca; background:#fef2f2;" onclick="resetSampleData()">↺ Khôi phục mẫu</button>
-        </div>
-      </div>
-
-      <div id="syncLog" style="font-size:12px; color:#374151; background:#fff; border:1px solid #e5e7eb; padding:8px; border-radius:6px;">
-        Trạng thái dữ liệu: Đang sử dụng dữ liệu mẫu khởi tạo sẵn (có lưu tự động trên trình duyệt).
-      </div>
-    </div>
-
-    <!-- PANEL 3: THÊM THÀNH VIÊN -->
-    <div class="panel" id="panel-add">
-      <p style="font-size:12px; color:#4b5563; margin-bottom:10px; background:#eff6ff; padding:8px; border-radius:6px;">
-        💡 <b>Mẹo:</b> Nhấp chuột vào bất kỳ vị trí nào trên bản đồ bên phải để tự động lấy tọa độ Vĩ độ / Kinh độ.
+    <!-- PANEL 2: CƠ SỞ Y TẾ (chỉ đọc từ Google Sheets) -->
+    <div class="panel" id="panel-hospitals">
+      <p class="sync-box" style="font-size:12px; color:#4b5563; line-height:1.5; margin-bottom:12px;">
+        📗 Danh sách Cơ sở Y tế được tải trực tiếp từ Google Sheets (cột <b>2_Co_So_Y_Te_Gia_Lai</b>). Muốn thay đổi, hãy sửa trực tiếp trên Google Sheets rồi bấm <b>🔄 Tải lại từ Google Sheets</b>.
       </p>
-      <div class="form-group">
-        <label>Họ và tên chiến sĩ / Cựu ĐVTN *</label>
-        <input type="text" id="newName" placeholder="Ví dụ: Nguyễn Văn Nam">
-      </div>
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-        <div class="form-group">
-          <label>Nhóm máu *</label>
-          <select id="newBlood">
-            <option value="O">Nhóm O</option>
-            <option value="A">Nhóm A</option>
-            <option value="B">Nhóm B</option>
-            <option value="AB">Nhóm AB</option>
-            <option value="Rh-">Nhóm hiếm (Rh-)</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label>Số điện thoại / Zalo *</label>
-          <input type="text" id="newPhone" placeholder="09xx.xxx.xxx">
-        </div>
-      </div>
-      <div class="form-group">
-        <label>Lực lượng / Đơn vị công tác</label>
-        <select id="newRole">
-          <option value="CSCD">ĐVTN đang công tác tại Phòng CSCĐ</option>
-          <option value="CUU">Cựu ĐVTN đã về địa phương (sau 02 năm)</option>
-        </select>
-      </div>
-      <div class="form-group">
-        <label>Xã / Phường cư trú hiện tại</label>
-        <input type="text" id="newWard" placeholder="Ví dụ: Xã Ia Hrung, tỉnh Gia Lai">
-      </div>
-      <div class="form-group">
-        <label>Ngày hiến máu gần nhất (để trống nếu chưa từng hiến)</label>
-        <input type="date" id="newLastDate">
-      </div>
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-        <div class="form-group">
-          <label>Vĩ độ (Lat)</label>
-          <input type="number" step="0.0001" id="newLat" value="13.9830">
-        </div>
-        <div class="form-group">
-          <label>Kinh độ (Lng)</label>
-          <input type="number" step="0.0001" id="newLng" value="108.0050">
-        </div>
-      </div>
-      <button class="btn btn-sm-primary" style="width:100%; padding:10px; justify-content:center;" onclick="addMember()">➕ Lưu vào Bản đồ số</button>
+      <div id="hospitalList"></div>
     </div>
   </div>
 
@@ -359,20 +280,21 @@
 <div class="modal-backdrop" id="guideModal">
   <div class="modal">
     <div class="modal-header">
-      <h3 style="font-size:15px;">📘 Hướng dẫn Nạp Excel / Google Sheets & Vận hành</h3>
+      <h3 style="font-size:15px;">📘 Hướng dẫn Vận hành & Quản lý qua Google Sheets</h3>
       <button class="close-btn" onclick="closeModal('guideModal')">&times;</button>
     </div>
     <div class="modal-body">
-      <h3>1. Tính năng đọc trực tiếp tệp Excel (.xlsx, .csv)</h3>
+      <h3>1. Nguồn dữ liệu duy nhất là Google Sheets</h3>
       <ul>
-        <li>Tổ trực ban mở thẻ <b>"📂 Excel / Sheets"</b>, chọn trực tiếp tệp <code>Du_lieu_mau_Ngan_hang_mau_song_Gia_Lai.xlsx</code> hoặc tệp quản lý của đơn vị.</li>
-        <li>Phần mềm tự động nhận diện tên cột (<i>Họ tên, Nhóm máu, SĐT, Vĩ độ, Kinh độ, Ngày hiến gần nhất, Xã/phường, Đơn vị</i>) mà không cần chỉnh sửa lại cấu trúc tệp.</li>
-        <li>Nếu tệp Excel có đồng thời sheet Danh sách thành viên và sheet Cơ sở y tế, hệ thống sẽ tự động nạp cả 02 lớp lên bản đồ.</li>
+        <li>Toàn bộ dữ liệu (thành viên hiến máu và cơ sở y tế) được tải trực tiếp từ Google Sheets của đơn vị. Trên phần mềm <b>không có chức năng thêm/sửa/xóa</b> dữ liệu.</li>
+        <li>Muốn cập nhật, hãy sửa trực tiếp trên Google Sheets rồi bấm nút <b>"🔄 Tải lại từ Google Sheets"</b> trên thanh tiêu đề.</li>
+        <li>Dữ liệu tải về được lưu tạm vào <b>localStorage</b> của trình duyệt để bản đồ vẫn xem được khi mất kết nối mạng.</li>
       </ul>
-      <h3>2. Tính năng đồng bộ trực tuyến từ Google Sheets</h3>
+      <h3>2. Cấu trúc Google Sheets</h3>
       <ul>
-        <li>Trên Google Sheets của đơn vị, chọn <b>Chia sẻ (Share)</b> → chuyển sang chế độ <b>"Bất kỳ ai có đường liên kết đều có thể xem"</b>.</li>
-        <li>Sao chép đường dẫn Google Sheets dán vào ô đồng bộ trên phần mềm và bấm <b>"Tải dữ liệu từ Google Sheets ngay"</b>. Dữ liệu mới nhất từ Google Form đăng ký sẽ lập tức hiển thị lên bản đồ.</li>
+        <li>Trang tính <b>1_Thanh_Vien_Hien_Mau</b>: danh sách thành viên (Họ và tên, Nhóm máu, Yếu tố Rh, SĐT, Vĩ độ, Kinh độ, Ngày hiến gần nhất, Xã/Phường, Trạng thái cư trú...).</li>
+        <li>Trang tính <b>2_Co_So_Y_Te_Gia_Lai</b>: danh sách cơ sở y tế (Mã CSYT, Tên cơ sở, Tuyến, Địa chỉ, Xã/Phường, Vĩ độ, Kinh độ, SĐT trực cấp cứu...).</li>
+        <li>Trên Google Sheets, chọn <b>Chia sẻ (Share)</b> → <b>"Bất kỳ ai có đường liên kết đều có thể xem"</b> để phần mềm đọc được dữ liệu.</li>
       </ul>
       <h3>3. Quy tắc kiểm tra giãn cách 84 ngày</h3>
       <ul>
@@ -385,463 +307,535 @@
 <div class="toast" id="toast"></div>
 
 <script>
-const DEFAULT_HOSPITALS = [
-  { id: 'H1', name: 'Bệnh viện Đa khoa tỉnh Gia Lai (Pleiku)', ward: 'Phường Diên Hồng / Pleiku', phone: '0269.3874.115', lat: 13.9786, lng: 108.0068 },
-  { id: 'H2', name: 'Bệnh viện Quân y 211', ward: 'Phường Thống Nhất, Pleiku', phone: '0269.3824.211', lat: 13.9892, lng: 108.0195 },
-  { id: 'H3', name: 'Bệnh viện Nhi tỉnh Gia Lai', ward: 'Phường Trà Bá, Pleiku', phone: '0269.3888.115', lat: 13.9598, lng: 108.0312 },
-  { id: 'H4', name: 'Trung tâm Y tế huyện Ia Grai (Khu vực Ia Hrung)', ward: 'Xã Ia Hrung / Ia Kha', phone: '0269.3844.115', lat: 13.9845, lng: 107.8812 },
-  { id: 'H5', name: 'Trạm Y tế xã Ia Hrung', ward: 'Xã Ia Hrung, Gia Lai', phone: '0269.3845.115', lat: 13.9810, lng: 107.9250 },
-  { id: 'H6', name: 'Trung tâm Y tế huyện Chư Sê', ward: 'Thị trấn Chư Sê', phone: '0269.3851.115', lat: 13.6885, lng: 108.0752 },
-  { id: 'H7', name: 'Bệnh viện Đa khoa khu vực An Khê', ward: 'Thị xã An Khê', phone: '0269.3832.115', lat: 13.9535, lng: 108.6542 },
-  { id: 'H8', name: 'Bệnh viện Đa khoa khu vực Ayun Pa', ward: 'Thị xã Ayun Pa', phone: '0269.3852.115', lat: 13.3915, lng: 108.4388 },
-  { id: 'H9', name: 'Bệnh viện Đa khoa khu vực Đông Gia Lai (Quy Nhơn)', ward: 'Phường Quy Nhơn', phone: '0256.3822.115', lat: 13.7755, lng: 109.2235 },
-  { id: 'H10', name: 'Bệnh viện Đa khoa khu vực Bồng Sơn (Hoài Nhơn)', ward: 'Phường Bồng Sơn', phone: '0256.3861.115', lat: 14.4365, lng: 109.0185 }
-];
+  // ============================================================
+  // CẤU HÌNH NGUỒN GOOGLE SHEETS (dữ liệu chỉ đọc từ Google Sheets)
+  // ============================================================
+  const SHEET_ID = '1rcgNguU6F2F6v-vTDZffcNmBAKEk6aM-BPQ5vRwxW1E';
+  const DONOR_SHEET_NAME = '1_Thanh_Vien_Hien_Mau';
+  const HOSPITAL_SHEET_NAME = '2_Co_So_Y_Te_Gia_Lai';
+  const CACHE_PREFIX = 'gl_sheet_cache_';
+  const FETCH_TIMEOUT_MS = 15000;
 
-const DEFAULT_DONORS = [
-  { id: 'CSCD-001', name: 'Trung úy Trần Minh Tuấn', blood: 'O', phone: '0914.112.233', role: 'CSCD', ward: 'Đơn vị Phòng CSCĐ - Pleiku', lastDate: '2026-07-10', lat: 13.9840, lng: 108.0120 },
-  { id: 'CSCD-002', name: 'Thượng sĩ Nguyễn Hoàng Long', blood: 'O', phone: '0985.334.455', role: 'CSCD', ward: 'Đơn vị Phòng CSCĐ - Pleiku', lastDate: '', lat: 13.9815, lng: 108.0095 },
-  { id: 'CSCD-003', name: 'Trung sĩ Lê Quốc Bảo', blood: 'A', phone: '0976.556.677', role: 'CSCD', ward: 'Đơn vị Phòng CSCĐ - Pleiku', lastDate: '2026-10-25', lat: 13.9852, lng: 108.0140 },
-  { id: 'CSCD-004', name: 'Hạ sĩ Phạm Văn Hùng', blood: 'B', phone: '0935.778.899', role: 'CSCD', ward: 'Xã Ia Hrung, Gia Lai', lastDate: '2026-06-01', lat: 13.9802, lng: 107.9280 },
-  { id: 'CSCD-005', name: 'Thượng úy Đặng Thị Thu Hà', blood: 'AB', phone: '0905.221.334', role: 'CSCD', ward: 'Phường Diên Hồng, Pleiku', lastDate: '2026-05-15', lat: 13.9750, lng: 108.0020 },
-  { id: 'CSCD-006', name: 'Trung sĩ Võ Thành Đạt', blood: 'Rh-', phone: '0968.445.566', role: 'CSCD', ward: 'Đơn vị Phòng CSCĐ - Pleiku', lastDate: '', lat: 13.9860, lng: 108.0105 },
-  { id: 'CUU-101', name: 'Rơ Châm Hiệp (Cựu ĐVTN K22)', blood: 'O', phone: '0389.112.998', role: 'CUU', ward: 'Xã Ia Hrung, Gia Lai', lastDate: '2026-04-20', lat: 13.9830, lng: 107.9120 },
-  { id: 'CUU-102', name: 'Đinh Văn Khoa (Cựu ĐVTN K22)', blood: 'O', phone: '0972.889.112', role: 'CUU', ward: 'Thị trấn Chư Sê, Gia Lai', lastDate: '', lat: 13.6920, lng: 108.0780 },
-  { id: 'CUU-103', name: 'Nguyễn Văn Tài (Cựu ĐVTN K21)', blood: 'A', phone: '0918.667.443', role: 'CUU', ward: 'Thị xã An Khê, Gia Lai', lastDate: '2026-08-01', lat: 13.9560, lng: 108.6510 },
-  { id: 'CUU-104', name: 'Ksor H’Mai (Cựu ĐVTN K22)', blood: 'B', phone: '0356.774.221', role: 'CUU', ward: 'Thị xã Ayun Pa, Gia Lai', lastDate: '', lat: 13.3950, lng: 108.4410 },
-  { id: 'CUU-105', name: 'Trần Quốc Việt (Cựu ĐVTN K21)', blood: 'O', phone: '0905.881.992', role: 'CUU', ward: 'Phường Quy Nhơn, Gia Lai', lastDate: '2026-06-18', lat: 13.7790, lng: 109.2210 },
-  { id: 'CUU-106', name: 'Lê Minh Khang (Cựu ĐVTN K22)', blood: 'A', phone: '0934.551.882', role: 'CUU', ward: 'Phường Bồng Sơn, Hoài Nhơn', lastDate: '', lat: 14.4320, lng: 109.0210 }
-];
+  let hospitals = [];
+  let donors = [];
+  let currentRadius = 15;
+  let map, radiusCircle;
+  let hospitalLayer = L.layerGroup();
+  let donorLayer = L.layerGroup();
+  let isLoadingSheets = false;
 
-let hospitals = JSON.parse(localStorage.getItem('gl_hospitals')) || [...DEFAULT_HOSPITALS];
-let donors = JSON.parse(localStorage.getItem('gl_donors')) || [...DEFAULT_DONORS];
-let currentRadius = 15;
-let map, radiusCircle;
-let hospitalLayer = L.layerGroup();
-let donorLayer = L.layerGroup();
-
-function initMap() {
-  map = L.map('map').setView([13.9800, 108.0100], 12);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '&copy; OpenStreetMap | ĐTN Phòng CSCĐ Gia Lai'
-  }).addTo(map);
-
-  hospitalLayer.addTo(map);
-  donorLayer.addTo(map);
-
-  map.on('click', function(e) {
-    document.getElementById('newLat').value = e.latlng.lat.toFixed(5);
-    document.getElementById('newLng').value = e.latlng.lng.toFixed(5);
-    if (document.getElementById('panel-add').classList.contains('active')) {
-      showToast('📍 Đã lấy tọa độ: ' + e.latlng.lat.toFixed(5) + ', ' + e.latlng.lng.toFixed(5));
-    }
-  });
-
-  populateHospitalSelect();
-  updateDispatch();
-}
-
-function populateHospitalSelect() {
-  const sel = document.getElementById('hospitalSelect');
-  sel.innerHTML = '';
-  hospitals.forEach(h => {
-    const opt = document.createElement('option');
-    opt.value = h.id;
-    opt.textContent = h.name;
-    sel.appendChild(opt);
-  });
-}
-
-function getDaysSince(dateStr) {
-  if (!dateStr) return 999;
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return 999;
-  const now = new Date();
-  return Math.floor((now - d) / (1000 * 60 * 60 * 24));
-}
-
-function calcDistanceKm(lat1, lon1, lat2, lon2) {
-  const R = 6371;
-  const dLat = (lat2 - lat1) * Math.PI / 180;
-  const dLon = (lon2 - lon1) * Math.PI / 180;
-  const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
-            Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-            Math.sin(dLon/2) * Math.sin(dLon/2);
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
-
-function setRadius(r) {
-  currentRadius = r;
-  document.querySelectorAll('.pill').forEach(p => {
-    p.classList.toggle('active', parseInt(p.dataset.r) === r);
-  });
-  updateDispatch();
-}
-
-function updateDispatch() {
-  const hospId = document.getElementById('hospitalSelect').value;
-  const hosp = hospitals.find(h => h.id === hospId) || hospitals[0];
-  if (!hosp) return;
-
-  const bloodFilter = document.getElementById('bloodFilter').value;
-  const statusFilter = document.getElementById('statusFilter').value;
-  const roleFilter = document.getElementById('roleFilter').value;
-
-  hospitalLayer.clearLayers();
-  donorLayer.clearLayers();
-  if (radiusCircle) map.removeLayer(radiusCircle);
-
-  hospitals.forEach(h => {
-    const isSelected = h.id === hosp.id;
-    const iconHtml = `<div style="background:${isSelected ? '#b91c1c' : '#ef4444'}; color:#fff; width:${isSelected ? 30 : 24}px; height:${isSelected ? 30 : 24}px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:900; border:2px solid #fff; box-shadow:0 2px 6px rgba(0,0,0,0.35); font-size:14px;">✚</div>`;
-    const marker = L.marker([h.lat, h.lng], {
-      icon: L.divIcon({ html: iconHtml, className: '', iconSize: [30, 30], iconAnchor: [15, 15] })
-    }).bindPopup(`<b>${h.name}</b><br>Địa bàn: ${h.ward || ''}<br>SĐT trực: <a href="tel:${h.phone}">${h.phone}</a>`);
-    marker.on('click', () => {
-      document.getElementById('hospitalSelect').value = h.id;
-      updateDispatch();
-    });
-    hospitalLayer.addLayer(marker);
-  });
-
-  if (currentRadius < 9000) {
-    radiusCircle = L.circle([hosp.lat, hosp.lng], {
-      radius: currentRadius * 1000,
-      color: '#b91c1c', fillColor: '#ef4444', fillOpacity: 0.08, weight: 2, dashArray: '6, 6'
-    }).addTo(map);
-    map.fitBounds(radiusCircle.getBounds(), { padding: [25, 25] });
-  } else {
-    map.setView([13.98, 108.35], 9);
+  // ============================================================
+  // TIỆN ÍCH
+  // ============================================================
+  function esc(v) {
+    return String(v === undefined || v === null ? '' : v).replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
   }
 
-  let processed = donors.map(d => {
-    const dist = calcDistanceKm(hosp.lat, hosp.lng, d.lat, d.lng);
-    const days = getDaysSince(d.lastDate);
-    const isReady = days >= 84;
-    return { ...d, dist, days, isReady };
-  });
-
-  const inRadiusAll = processed.filter(d => d.dist <= currentRadius);
-  const readyInRadius = inRadiusAll.filter(d => d.isReady);
-
-  document.getElementById('statInRadius').textContent = inRadiusAll.length;
-  document.getElementById('statReady').textContent = readyInRadius.length;
-  document.getElementById('statTotal').textContent = donors.length;
-
-  let filtered = processed.filter(d => {
-    if (d.dist > currentRadius) return false;
-    if (bloodFilter !== 'ALL' && d.blood !== bloodFilter) return false;
-    if (statusFilter === 'READY' && !d.isReady) return false;
-    if (roleFilter !== 'ALL' && d.role !== roleFilter) return false;
-    return true;
-  });
-
-  filtered.sort((a, b) => a.dist - b.dist);
-
-  const listEl = document.getElementById('donorList');
-  if (filtered.length === 0) {
-    listEl.innerHTML = `<div style="text-align:center; padding:24px 12px; color:#6b7280; font-size:13px;">Không tìm thấy thành viên phù hợp trong bán kính <b>${currentRadius} km</b>. Hãy thử mở rộng bán kính tìm kiếm.</div>`;
-  } else {
-    listEl.innerHTML = filtered.map(d => {
-      const color = d.isReady ? '#16a34a' : '#eab308';
-      const iconHtml = `<div style="background:${color}; color:#fff; padding:2px 6px; border-radius:10px; font-weight:800; font-size:11px; border:2px solid #fff; box-shadow:0 2px 5px rgba(0,0,0,0.3); white-space:nowrap;">${d.blood}</div>`;
-      const m = L.marker([d.lat, d.lng], {
-        icon: L.divIcon({ html: iconHtml, className: '', iconSize: [34, 22], iconAnchor: [17, 11] })
-      }).bindPopup(`<b>${d.name}</b> (Nhóm ${d.blood})<br>Cách bệnh viện: <b>${d.dist.toFixed(1)} km</b><br>Địa bàn: ${d.ward}<br>SĐT: <a href="tel:${d.phone}">${d.phone}</a>`);
-      donorLayer.addLayer(m);
-
-      const roleText = d.role === 'CUU' ? 'Cựu ĐVTN địa phương' : 'ĐVTN Phòng CSCĐ';
-      const statusHtml = d.isReady
-        ? `<span class="status-tag status-ready">✔ Sẵn sàng hiến (${d.days > 500 ? 'Chưa từng hiến' : 'Đã nghỉ ' + d.days + ' ngày'})</span>`
-        : `<span class="status-tag status-wait">⏳ Chờ đủ 84 ngày (Mới nghỉ ${d.days} ngày)</span>`;
-
-      return `
-        <div class="donor-card">
-          <div class="donor-top">
-            <div>
-              <div class="donor-name">${d.name}</div>
-              <span class="role-tag">${roleText}</span>
-            </div>
-            <span class="blood-badge">Nhóm ${d.blood}</span>
-          </div>
-          <div class="donor-meta">
-            📍 Cách bệnh viện: <b>${d.dist.toFixed(1)} km</b> • ${d.ward}<br>
-            📞 SĐT/Zalo: <b>${d.phone}</b><br>
-            ${statusHtml}
-          </div>
-          <div class="card-actions">
-            <a class="btn-sm" href="tel:${d.phone}">📞 Gọi ngay</a>
-            <button class="btn-sm btn-sm-primary" onclick="openSmsModal('${d.name.replace(/'/g, "\\'")}', '${d.blood}', '${hosp.name.replace(/'/g, "\\'")}', '${hosp.phone}')">📋 Lệnh điều động</button>
-          </div>
-        </div>
-      `;
-    }).join('');
+  function normalizeHeader(str) {
+    return String(str || '').toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd').trim();
   }
-}
 
-function openSmsModal(name, blood, hospName, hospPhone) {
-  const msg = `[KHẨN CẤP - NGÂN HÀNG MÁU SỐNG ĐTN PHÒNG CSCĐ GIA LAI]\nKính gửi đ/c ${name},\nHiện ${hospName} đang cần gấp máu nhóm ${blood} để cấp cứu bệnh nhân. Đ/c đang ở vị trí gần cơ sở y tế nhất, đề nghị đ/c báo cáo chỉ huy và cơ động hỗ trợ ngay nếu đảm bảo sức khỏe.\nĐầu mối tiếp nhận tại BV: ${hospPhone}.\nTrân trọng!`;
-  document.getElementById('smsContent').value = msg;
-  openModal('smsModal');
-}
-
-function copySms() {
-  const el = document.getElementById('smsContent');
-  el.select();
-  document.execCommand('copy');
-  showToast('✔ Đã sao chép lệnh điều động vào bộ nhớ tạm!');
-}
-
-function addMember() {
-  const name = document.getElementById('newName').value.trim();
-  const phone = document.getElementById('newPhone').value.trim();
-  if (!name || !phone) {
-    showToast('⚠️ Vui lòng nhập đầy đủ Họ tên và Số điện thoại!');
-    return;
-  }
-  const member = {
-    id: 'TV-' + Date.now().toString().slice(-4),
-    name,
-    blood: document.getElementById('newBlood').value,
-    phone,
-    role: document.getElementById('newRole').value,
-    ward: document.getElementById('newWard').value.trim() || 'Tỉnh Gia Lai',
-    lastDate: document.getElementById('newLastDate').value,
-    lat: parseFloat(document.getElementById('newLat').value) || 13.9830,
-    lng: parseFloat(document.getElementById('newLng').value) || 108.0050
-  };
-  donors.unshift(member);
-  saveToLocal();
-  document.getElementById('newName').value = '';
-  document.getElementById('newPhone').value = '';
-  switchTab('dispatch');
-  setRadius(9999);
-  showToast('✔ Đã thêm thành viên ' + name + ' lên Bản đồ số!');
-}
-
-// ==========================================
-// XỬ LÝ ĐỌC EXCEL (.xlsx, .xls, .csv) & GOOGLE SHEETS
-// ==========================================
-const dropZone = document.getElementById('dropZone');
-dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
-dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
-dropZone.addEventListener('drop', e => {
-  e.preventDefault();
-  dropZone.classList.remove('dragover');
-  if (e.dataTransfer.files.length) processWorkbookFile(e.dataTransfer.files[0]);
-});
-
-function handleExcelFile(e) {
-  if (e.target.files.length) processWorkbookFile(e.target.files[0]);
-}
-
-function processWorkbookFile(file) {
-  const reader = new FileReader();
-  reader.onload = function(evt) {
-    try {
-      const data = new Uint8Array(evt.target.result);
-      const workbook = XLSX.read(data, { type: 'array' });
-      parseWorkbook(workbook, file.name);
-    } catch (err) {
-      showToast('❌ Lỗi đọc tệp: ' + err.message);
-    }
-  };
-  reader.readAsArrayBuffer(file);
-}
-
-function normalizeHeader(str) {
-  return String(str || '').toLowerCase()
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd').trim();
-}
-
-function findCol(row, keywords) {
-  const keys = Object.keys(row);
-  for (let kw of keywords) {
-    const found = keys.find(k => normalizeHeader(k).includes(kw));
-    if (found && row[found] !== undefined && row[found] !== '') return row[found];
-  }
-  return '';
-}
-
-function parseExcelDate(val) {
-  if (!val) return '';
-  if (typeof val === 'number') {
-    const d = new Date(Math.round((val - 25569) * 86400 * 1000));
-    return d.toISOString().split('T')[0];
-  }
-  const s = String(val).trim();
-  const parts = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
-  if (parts) return `${parts[3]}-${parts[2].padStart(2,'0')}-${parts[1].padStart(2,'0')}`;
-  return s;
-}
-
-function parseBlood(val) {
-  const s = String(val || 'O').toUpperCase().trim();
-  if (s.includes('RH-') || s.includes('HIẾM') || s.includes('HIEM')) return 'Rh-';
-  if (s.includes('AB')) return 'AB';
-  if (s.includes('A')) return 'A';
-  if (s.includes('B')) return 'B';
-  return 'O';
-}
-
-function parseWorkbook(workbook, sourceName) {
-  let importedDonors = [];
-  let importedHospitals = [];
-
-  workbook.SheetNames.forEach(sheetName => {
-    const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: '' });
-    if (!rows.length) return;
-
-    rows.forEach((row, idx) => {
-      const lat = parseFloat(findCol(row, ['vi do', 'latitude', 'lat']));
-      const lng = parseFloat(findCol(row, ['kinh do', 'longitude', 'lng', 'lon']));
-      if (isNaN(lat) || isNaN(lng)) return;
-
-      const hospName = findCol(row, ['ten co so', 'benh vien', 'trung tam y te', 'tram y te']);
-      const personName = findCol(row, ['ho va ten', 'ho ten', 'ten thanh vien', 'chien si']);
-
-      if (hospName && !personName) {
-        importedHospitals.push({
-          id: 'H-' + (importedHospitals.length + 1),
-          name: String(hospName).trim(),
-          ward: String(findCol(row, ['xa', 'phuong', 'dia chi', 'khu vuc']) || 'Tỉnh Gia Lai'),
-          phone: String(findCol(row, ['dien thoai', 'sdt', 'hotline', 'truc']) || '115'),
-          lat, lng
-        });
-      } else if (personName) {
-        const roleRaw = normalizeHeader(findCol(row, ['luc luong', 'vai tro', 'doi tuong', 'don vi']));
-        const isCuu = roleRaw.includes('cuu') || roleRaw.includes('dia phuong') || roleRaw.includes('xuat ngu');
-        importedDonors.push({
-          id: String(findCol(row, ['ma', 'id']) || ('TV-' + (idx + 1))),
-          name: String(personName).trim(),
-          blood: parseBlood(findCol(row, ['nhom mau', 'blood'])),
-          phone: String(findCol(row, ['dien thoai', 'sdt', 'zalo']) || ''),
-          role: isCuu ? 'CUU' : 'CSCD',
-          ward: String(findCol(row, ['xa', 'phuong', 'dia chi', 'cu tru']) || 'Tỉnh Gia Lai'),
-          lastDate: parseExcelDate(findCol(row, ['ngay hien', 'gan nhat', 'last'])),
-          lat, lng
-        });
+  function findField(row, keywords) {
+    const keys = Object.keys(row);
+    for (const kw of keywords) {
+      const found = keys.find(k => normalizeHeader(k).includes(kw));
+      if (found) {
+        const val = row[found];
+        if (val !== undefined && val !== null && String(val).trim() !== '') return val;
       }
+    }
+    return '';
+  }
+
+  function parseNumber(val) {
+    if (typeof val === 'number') return val;
+    let s = String(val === undefined || val === null ? '' : val).trim();
+    if (!s) return NaN;
+    if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+    return parseFloat(s);
+  }
+
+  function parseDate(val) {
+    if (!val) return '';
+    const s = String(val).trim();
+    if (!s) return '';
+    const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+    if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+    const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+    const d = new Date(s);
+    if (!isNaN(d.getTime())) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    return '';
+  }
+
+  function parseBlood(val) {
+    const s = String(val || 'O').toUpperCase().trim();
+    if (s.includes('RH-') || s.includes('HIẾM') || s.includes('HIEM')) return 'Rh-';
+    if (s.includes('AB')) return 'AB';
+    if (s.includes('A')) return 'A';
+    if (s.includes('B')) return 'B';
+    return 'O';
+  }
+
+  function formatTime(ts) {
+    try { return new Date(ts).toLocaleString('vi-VN'); } catch (e) { return String(ts); }
+  }
+
+  function setSyncStatus(msg) {
+    document.getElementById('syncStatus').innerHTML = msg;
+  }
+
+  // ============================================================
+  // ĐỌC GOOGLE SHEETS (JSONP - hoạt động cả khi mở tệp HTML trực tiếp)
+  // ============================================================
+  function fetchSheetTable(sheetName) {
+    return new Promise((resolve, reject) => {
+      window.google = window.google || {};
+      window.google.visualization = window.google.visualization || {};
+      window.google.visualization.Query = window.google.visualization.Query || {};
+      google.visualization.Query.setResponse = function(data) {
+        if (!data || data.status === 'error') {
+          const err = data && data.errors && data.errors[0];
+          const msg = err ? (err.detailed_message || err.message) : 'Lỗi dữ liệu Google Sheets';
+          finish(new Error(msg));
+          return;
+        }
+        finish(null, data.table);
+      };
+
+      const script = document.createElement('script');
+      let done = false;
+      const timer = setTimeout(() => finish(new Error('Hết thời gian kết nối Google Sheets')), FETCH_TIMEOUT_MS);
+
+      function finish(err, table) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        script.remove();
+        if (err) reject(err); else resolve(table);
+      }
+
+      script.onerror = () => finish(new Error('Không tải được Google Sheets (kiểm tra quyền chia sẻ)'));
+      script.src = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(sheetName)}&_=${Date.now()}`;
+      document.head.appendChild(script);
     });
-  });
-
-  if (importedDonors.length === 0 && importedHospitals.length === 0) {
-    showToast('⚠️ Không tìm thấy dòng dữ liệu có cột Vĩ độ (Lat) và Kinh độ (Lng) hợp lệ!');
-    return;
   }
 
-  if (importedDonors.length > 0) donors = importedDonors;
-  if (importedHospitals.length > 0) {
-    hospitals = importedHospitals;
+  function tableToRows(table) {
+    return table.rows.map(r => {
+      const obj = {};
+      table.cols.forEach((col, i) => {
+        const key = col.label || ('col' + i);
+        const cell = r.c && r.c[i];
+        if (!cell) { obj[key] = ''; return; }
+        if (col.type === 'date') {
+          obj[key] = cell.f !== undefined && cell.f !== null ? cell.f : (cell.v || '');
+        } else {
+          obj[key] = cell.v !== undefined && cell.v !== null ? cell.v : (cell.f || '');
+        }
+      });
+      return obj;
+    });
+  }
+
+  function parseDonors(table) {
+    return tableToRows(table).map((row, idx) => {
+      const lat = parseNumber(findField(row, ['vi do', 'latitude', 'lat']));
+      const lng = parseNumber(findField(row, ['kinh do', 'longitude', 'lng', 'lon']));
+      if (!isFinite(lat) || !isFinite(lng)) return null;
+
+      const name = String(findField(row, ['ho va ten', 'ho ten', 'ten thanh vien', 'chien si']) || '').trim();
+      if (!name) return null;
+
+      let blood = parseBlood(findField(row, ['nhom mau', 'blood']));
+      const rh = normalizeHeader(findField(row, ['ye to rh', 'rh']));
+      if (rh.includes('-') || rh.includes('am')) blood = 'Rh-';
+
+      const residence = normalizeHeader(findField(row, ['trang thai cu tru', 'luc luong', 'vai tro', 'doi tuong', 'don vi']));
+      const isCuu = residence.includes('cuu') || residence.includes('dia phuong') || residence.includes('xuat ngu');
+
+      const ward = String(findField(row, ['xa/phuong', 'phuong', 'xa', 'cu tru']) || 'Tỉnh Gia Lai').trim();
+      const detailed = String(findField(row, ['dia chi chi tiet', 'dia chi']) || '').trim();
+
+      return {
+        id: String(findField(row, ['ma tv', 'ma', 'id']) || ('TV-' + (idx + 1))),
+        name,
+        blood,
+        phone: String(findField(row, ['so dien thoai', 'dien thoai', 'sdt', 'zalo']) || ''),
+        role: isCuu ? 'CUU' : 'CSCD',
+        ward: ward || 'Tỉnh Gia Lai',
+        address: detailed || ward || 'Tỉnh Gia Lai',
+        lastDate: parseDate(findField(row, ['ngay hien', 'gan nhat', 'last'])),
+        lat,
+        lng
+      };
+    }).filter(Boolean);
+  }
+
+  function parseHospitals(table) {
+    return tableToRows(table).map((row, idx) => {
+      const lat = parseNumber(findField(row, ['vi do', 'latitude', 'lat']));
+      const lng = parseNumber(findField(row, ['kinh do', 'longitude', 'lng', 'lon']));
+      if (!isFinite(lat) || !isFinite(lng)) return null;
+
+      const name = String(findField(row, ['ten co so', 'ten benh vien', 'benh vien', 'trung tam y te', 'tram y te', 'ten']) || '').trim();
+      if (!name) return null;
+
+      const detailed = String(findField(row, ['dia chi chi tiet', 'dia chi']) || '').trim();
+      const ward = String(findField(row, ['xa/phuong', 'phuong', 'xa']) || '').trim();
+      const address = [detailed, ward].filter(Boolean).join(', ') || 'Tỉnh Gia Lai';
+
+      return {
+        id: String(findField(row, ['ma csyt', 'ma', 'id']) || ('H-' + (idx + 1))),
+        name,
+        level: String(findField(row, ['tuyen', 'phan loai', 'cap']) || 'Cơ sở y tế'),
+        address,
+        ward,
+        area: String(findField(row, ['khu vuc']) || ''),
+        phone: String(findField(row, ['sdt truc', 'so dien thoai', 'dien thoai', 'sdt', 'hotline', 'truc']) || '115'),
+        capability: String(findField(row, ['kha nang tiep nhan', 'kha nang']) || ''),
+        note: String(findField(row, ['ghi chu']) || ''),
+        lat,
+        lng
+      };
+    }).filter(Boolean);
+  }
+
+  // ============================================================
+  // LƯU BẢN GOOGLE SHEETS VÀO LOCALSTORAGE (cache, không phải dữ liệu tự nhập)
+  // ============================================================
+  function saveSheetCache(sheetName, table) {
+    try {
+      localStorage.setItem(CACHE_PREFIX + sheetName, JSON.stringify({ fetchedAt: Date.now(), table }));
+    } catch (e) {
+      console.warn('Không lưu được bộ nhớ tạm:', e);
+    }
+  }
+
+  function readSheetCache(sheetName) {
+    try {
+      const raw = localStorage.getItem(CACHE_PREFIX + sheetName);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !parsed.table) return null;
+      return parsed;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function loadFromCache() {
+    const dc = readSheetCache(DONOR_SHEET_NAME);
+    const hc = readSheetCache(HOSPITAL_SHEET_NAME);
+    let ts = 0;
+    if (dc) { donors = parseDonors(dc.table); ts = Math.max(ts, dc.fetchedAt || 0); }
+    if (hc) { hospitals = parseHospitals(hc.table); ts = Math.max(ts, hc.fetchedAt || 0); }
+    if (dc || hc) {
+      renderAll();
+      setSyncStatus(`💾 Đang hiển thị bản Google Sheets đã lưu lúc ${esc(formatTime(ts))}. Đang kiểm tra dữ liệu mới...`);
+    }
+  }
+
+  async function loadAllSheets(manual) {
+    if (isLoadingSheets) return;
+    isLoadingSheets = true;
+    setSyncStatus('⏳ Đang tải dữ liệu từ Google Sheets...');
+    const errors = [];
+
+    try {
+      const donorTable = await fetchSheetTable(DONOR_SHEET_NAME);
+      saveSheetCache(DONOR_SHEET_NAME, donorTable);
+      donors = parseDonors(donorTable);
+    } catch (e) {
+      errors.push('Trang thành viên: ' + e.message);
+    }
+
+    try {
+      const hospitalTable = await fetchSheetTable(HOSPITAL_SHEET_NAME);
+      saveSheetCache(HOSPITAL_SHEET_NAME, hospitalTable);
+      hospitals = parseHospitals(hospitalTable);
+    } catch (e) {
+      errors.push('Trang cơ sở y tế: ' + e.message);
+    }
+
+    renderAll();
+
+    if (errors.length === 0) {
+      setSyncStatus(`✅ Đồng bộ Google Sheets lúc ${esc(formatTime(Date.now()))} • ${donors.length} thành viên • ${hospitals.length} cơ sở y tế`);
+      if (manual) showToast('✔ Đã tải dữ liệu mới nhất từ Google Sheets!');
+    } else {
+      const cacheMsg = (donors.length || hospitals.length) ? ' Đang hiển thị bản lưu tạm trong localStorage.' : '';
+      setSyncStatus(`⚠️ ${esc(errors.join(' | '))}.${cacheMsg}`);
+      if (manual) showToast('⚠️ Không tải được đầy đủ dữ liệu từ Google Sheets!');
+    }
+    isLoadingSheets = false;
+  }
+
+  // ============================================================
+  // BẢN ĐỒ & HIỂN THỊ
+  // ============================================================
+  function initMap() {
+    map = L.map('map').setView([13.9800, 108.0100], 12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap | ĐTN Phòng CSCĐ Gia Lai'
+    }).addTo(map);
+
+    hospitalLayer.addTo(map);
+    donorLayer.addTo(map);
+  }
+
+  function populateHospitalSelect() {
+    const sel = document.getElementById('hospitalSelect');
+    const prev = sel.value;
+    sel.innerHTML = '';
+    hospitals.forEach(h => {
+      const opt = document.createElement('option');
+      opt.value = h.id;
+      opt.textContent = h.name;
+      sel.appendChild(opt);
+    });
+    if (hospitals.some(h => h.id === prev)) sel.value = prev;
+  }
+
+  function renderHospitalList() {
+    const el = document.getElementById('hospitalList');
+    if (!hospitals.length) {
+      el.innerHTML = `<div style="text-align:center; padding:24px 12px; color:#6b7280; font-size:13px;">Chưa có dữ liệu cơ sở y tế. Hãy kiểm tra trang <b>${esc(HOSPITAL_SHEET_NAME)}</b> trên Google Sheets rồi bấm tải lại.</div>`;
+      return;
+    }
+    el.innerHTML = hospitals.map(h => `
+      <div class="donor-card">
+        <div class="donor-top">
+          <div>
+            <div class="donor-name">${esc(h.name)}</div>
+            <span class="role-tag">${esc(h.level)}</span>
+          </div>
+          ${h.area ? `<span class="blood-badge" style="background:#7f1d1d; font-size:11px;">${esc(h.area)}</span>` : ''}
+        </div>
+        <div class="donor-meta">
+          📍 ${esc(h.address)}<br>
+          📞 Trực cấp cứu: <b>${esc(h.phone)}</b>
+          ${h.capability ? `<br>🩸 ${esc(h.capability)}` : ''}
+          ${h.note ? `<br>📝 ${esc(h.note)}` : ''}
+        </div>
+        <div class="card-actions">
+          <button class="btn-sm btn-sm-primary" onclick="selectHospitalAndDispatch(decodeURIComponent('${encodeURIComponent(h.id)}'))">🚨 Chọn để điều phối</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function selectHospitalAndDispatch(hospId) {
+    if (!hospitals.some(h => h.id === hospId)) return;
+    document.getElementById('hospitalSelect').value = hospId;
+    switchTab('dispatch');
+    updateDispatch();
+  }
+
+  function getDaysSince(dateStr) {
+    if (!dateStr) return 999;
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return 999;
+    const now = new Date();
+    return Math.floor((now - d) / (1000 * 60 * 60 * 24));
+  }
+
+  function calcDistanceKm(lat1, lon1, lat2, lon2) {
+    const R = 6371;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+              Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+              Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function setRadius(r) {
+    currentRadius = r;
+    document.querySelectorAll('.pill').forEach(p => {
+      p.classList.toggle('active', parseInt(p.dataset.r, 10) === r);
+    });
+    updateDispatch();
+  }
+
+  function renderAll() {
     populateHospitalSelect();
+    renderHospitalList();
+    updateDispatch();
   }
 
-  saveToLocal();
-  const logMsg = `✔ Đã nạp thành công từ "${sourceName}": <b>${importedDonors.length}</b> thành viên & <b>${importedHospitals.length}</b> cơ sở y tế.`;
-  document.getElementById('syncLog').innerHTML = logMsg;
-  showToast(`✔ Đã nạp ${importedDonors.length} thành viên lên Bản đồ số!`);
-  switchTab('dispatch');
-  setRadius(9999);
-}
+  function updateDispatch() {
+    const hospId = document.getElementById('hospitalSelect').value;
+    const hosp = hospitals.find(h => h.id === hospId) || hospitals[0];
+    if (!hosp) {
+      hospitalLayer.clearLayers();
+      donorLayer.clearLayers();
+      if (radiusCircle) { map.removeLayer(radiusCircle); radiusCircle = null; }
+      document.getElementById('statInRadius').textContent = '0';
+      document.getElementById('statReady').textContent = '0';
+      document.getElementById('statTotal').textContent = donors.length;
+      document.getElementById('donorList').innerHTML = `<div style="text-align:center; padding:24px 12px; color:#6b7280; font-size:13px;">Chưa có dữ liệu cơ sở y tế từ Google Sheets.</div>`;
+      return;
+    }
 
-async function syncGoogleSheet() {
-  const rawUrl = document.getElementById('gsheetUrl').value.trim();
-  if (!rawUrl) {
-    showToast('⚠️ Vui lòng dán đường dẫn Google Sheets!');
-    return;
+    const bloodFilter = document.getElementById('bloodFilter').value;
+    const statusFilter = document.getElementById('statusFilter').value;
+    const roleFilter = document.getElementById('roleFilter').value;
+
+    hospitalLayer.clearLayers();
+    donorLayer.clearLayers();
+    if (radiusCircle) map.removeLayer(radiusCircle);
+
+    hospitals.forEach(h => {
+      const isSelected = h.id === hosp.id;
+      const iconHtml = `<div style="background:${isSelected ? '#b91c1c' : '#ef4444'}; color:#fff; width:${isSelected ? 30 : 24}px; height:${isSelected ? 30 : 24}px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:900; border:2px solid #fff; box-shadow:0 2px 6px rgba(0,0,0,0.35); font-size:14px;">✚</div>`;
+      const marker = L.marker([h.lat, h.lng], {
+        icon: L.divIcon({ html: iconHtml, className: '', iconSize: [30, 30], iconAnchor: [15, 15] })
+      }).bindPopup(`<b>${esc(h.name)}</b><br>Địa bàn: ${esc(h.ward || h.address)}<br>SĐT trực: <a href="tel:${esc(h.phone)}">${esc(h.phone)}</a>${h.capability ? `<br>${esc(h.capability)}` : ''}`);
+      marker.on('click', () => {
+        document.getElementById('hospitalSelect').value = h.id;
+        updateDispatch();
+      });
+      hospitalLayer.addLayer(marker);
+    });
+
+    if (currentRadius < 9000) {
+      radiusCircle = L.circle([hosp.lat, hosp.lng], {
+        radius: currentRadius * 1000,
+        color: '#b91c1c', fillColor: '#ef4444', fillOpacity: 0.08, weight: 2, dashArray: '6, 6'
+      }).addTo(map);
+      map.fitBounds(radiusCircle.getBounds(), { padding: [25, 25] });
+    } else {
+      map.setView([13.98, 108.35], 9);
+    }
+
+    const processed = donors.map(d => {
+      const dist = calcDistanceKm(hosp.lat, hosp.lng, d.lat, d.lng);
+      const days = getDaysSince(d.lastDate);
+      const isReady = days >= 84;
+      return { ...d, dist, days, isReady };
+    });
+
+    const inRadiusAll = processed.filter(d => d.dist <= currentRadius);
+    const readyInRadius = inRadiusAll.filter(d => d.isReady);
+
+    document.getElementById('statInRadius').textContent = inRadiusAll.length;
+    document.getElementById('statReady').textContent = readyInRadius.length;
+    document.getElementById('statTotal').textContent = donors.length;
+
+    const filtered = processed.filter(d => {
+      if (d.dist > currentRadius) return false;
+      if (bloodFilter !== 'ALL' && d.blood !== bloodFilter) return false;
+      if (statusFilter === 'READY' && !d.isReady) return false;
+      if (roleFilter !== 'ALL' && d.role !== roleFilter) return false;
+      return true;
+    }).sort((a, b) => a.dist - b.dist);
+
+    const listEl = document.getElementById('donorList');
+    if (filtered.length === 0) {
+      listEl.innerHTML = `<div style="text-align:center; padding:24px 12px; color:#6b7280; font-size:13px;">Không tìm thấy thành viên phù hợp trong bán kính <b>${currentRadius} km</b>. Hãy thử mở rộng bán kính tìm kiếm.</div>`;
+    } else {
+      listEl.innerHTML = filtered.map(d => {
+        const color = d.isReady ? '#16a34a' : '#eab308';
+        const iconHtml = `<div style="background:${color}; color:#fff; padding:2px 6px; border-radius:10px; font-weight:800; font-size:11px; border:2px solid #fff; box-shadow:0 2px 5px rgba(0,0,0,0.3); white-space:nowrap;">${esc(d.blood)}</div>`;
+        const m = L.marker([d.lat, d.lng], {
+          icon: L.divIcon({ html: iconHtml, className: '', iconSize: [34, 22], iconAnchor: [17, 11] })
+        }).bindPopup(`<b>${esc(d.name)}</b> (Nhóm ${esc(d.blood)})<br>Cách bệnh viện: <b>${d.dist.toFixed(1)} km</b><br>Địa bàn: ${esc(d.ward)}<br>SĐT: <a href="tel:${esc(d.phone)}">${esc(d.phone)}</a>`);
+        donorLayer.addLayer(m);
+
+        const roleText = d.role === 'CUU' ? 'Cựu ĐVTN địa phương' : 'ĐVTN Phòng CSCĐ';
+        const statusHtml = d.isReady
+          ? `<span class="status-tag status-ready">✔ Sẵn sàng hiến (${d.days > 500 ? 'Chưa từng hiến' : 'Đã nghỉ ' + d.days + ' ngày'})</span>`
+          : `<span class="status-tag status-wait">⏳ Chờ đủ 84 ngày (Mới nghỉ ${d.days} ngày)</span>`;
+
+        return `
+          <div class="donor-card">
+            <div class="donor-top">
+              <div>
+                <div class="donor-name">${esc(d.name)}</div>
+                <span class="role-tag">${roleText}</span>
+              </div>
+              <span class="blood-badge">Nhóm ${esc(d.blood)}</span>
+            </div>
+            <div class="donor-meta">
+              📍 Cách bệnh viện: <b>${d.dist.toFixed(1)} km</b> • ${esc(d.ward)}<br>
+              📞 SĐT/Zalo: <b>${esc(d.phone)}</b><br>
+              ${statusHtml}
+            </div>
+            <div class="card-actions">
+              <a class="btn-sm" href="tel:${esc(d.phone)}">📞 Gọi ngay</a>
+              <button class="btn-sm btn-sm-primary" onclick="openSmsModal(decodeURIComponent('${encodeURIComponent(d.name)}'), '${encodeURIComponent(d.blood)}', '${encodeURIComponent(hosp.name)}', '${encodeURIComponent(hosp.phone)}')">📋 Lệnh điều động</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
   }
-  let fetchUrl = rawUrl;
-  const match = rawUrl.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
-  if (match && !rawUrl.includes('output=csv') && !rawUrl.includes('format=csv')) {
-    fetchUrl = `https://docs.google.com/spreadsheets/d/${match[1]}/export?format=csv`;
+
+  function openSmsModal(nameEnc, bloodEnc, hospNameEnc, hospPhoneEnc) {
+    const name = decodeURIComponent(nameEnc);
+    const blood = decodeURIComponent(bloodEnc);
+    const hospName = decodeURIComponent(hospNameEnc);
+    const hospPhone = decodeURIComponent(hospPhoneEnc);
+    const msg = `[KHẨN CẤP - NGÂN HÀNG MÁU SỐNG ĐTN PHÒNG CSCĐ GIA LAI]\nKính gửi đ/c ${name},\nHiện ${hospName} đang cần gấp máu nhóm ${blood} để cấp cứu bệnh nhân. Đ/c đang ở vị trí gần cơ sở y tế nhất, đề nghị đ/c báo cáo chỉ huy và cơ động hỗ trợ ngay nếu đảm bảo sức khỏe.\nĐầu mối tiếp nhận tại BV: ${hospPhone}.\nTrân trọng!`;
+    document.getElementById('smsContent').value = msg;
+    openModal('smsModal');
   }
 
-  document.getElementById('syncLog').innerHTML = '⏳ Đang kết nối tới Google Sheets...';
-  try {
-    const res = await fetch(fetchUrl);
-    if (!res.ok) throw new Error('Không thể truy cập. Hãy kiểm tra quyền chia sẻ công khai của Google Sheets.');
-    const csvText = await res.text();
-    const workbook = XLSX.read(csvText, { type: 'string' });
-    parseWorkbook(workbook, 'Google Sheets Online');
-  } catch (err) {
-    document.getElementById('syncLog').innerHTML = '❌ Lỗi đồng bộ: ' + err.message;
-    showToast('❌ Lỗi tải Google Sheets. Hãy kiểm tra quyền chia sẻ!');
+  function copySms() {
+    const el = document.getElementById('smsContent');
+    el.select();
+    document.execCommand('copy');
+    showToast('✔ Đã sao chép lệnh điều động vào bộ nhớ tạm!');
   }
-}
 
-function exportToExcel() {
-  const wb = XLSX.utils.book_new();
-  const donorRows = donors.map(d => ({
-    'Mã TV': d.id,
-    'Họ và tên': d.name,
-    'Nhóm máu': d.blood,
-    'Số điện thoại': d.phone,
-    'Lực lượng': d.role === 'CUU' ? 'Cựu ĐVTN địa phương' : 'ĐVTN Phòng CSCĐ',
-    'Xã/Phường cư trú': d.ward,
-    'Ngày hiến gần nhất': d.lastDate,
-    'Vĩ độ (Lat)': d.lat,
-    'Kinh độ (Lng)': d.lng
-  }));
-  const hospRows = hospitals.map(h => ({
-    'Mã CSYT': h.id,
-    'Tên cơ sở y tế': h.name,
-    'Xã/Phường': h.ward,
-    'SĐT trực': h.phone,
-    'Vĩ độ (Lat)': h.lat,
-    'Kinh độ (Lng)': h.lng
-  }));
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(donorRows), '1_Thanh_Vien_Hien_Mau');
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(hospRows), '2_Co_So_Y_Te_Gia_Lai');
-  XLSX.writeFile(wb, 'Du_lieu_Ban_do_so_Ngan_hang_mau_song_Gia_Lai.xlsx');
-  showToast('✔ Đã xuất tệp Excel thành công!');
-}
+  function runEmergencyDemo() {
+    if (!hospitals[0]) {
+      showToast('⚠️ Chưa có dữ liệu cơ sở y tế từ Google Sheets!');
+      return;
+    }
+    switchTab('dispatch');
+    document.getElementById('hospitalSelect').value = hospitals[0].id;
+    document.getElementById('bloodFilter').value = 'O';
+    document.getElementById('statusFilter').value = 'READY';
+    document.getElementById('roleFilter').value = 'ALL';
+    setRadius(15);
+    showToast('🚨 DEMO: Cấp cứu cần máu nhóm O tại ' + hospitals[0].name + ' (Bán kính 15 km)');
+  }
 
-function saveToLocal() {
-  localStorage.setItem('gl_donors', JSON.stringify(donors));
-  localStorage.setItem('gl_hospitals', JSON.stringify(hospitals));
-}
+  function switchTab(tabName) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.getElementById('tab-' + tabName).classList.add('active');
+    document.getElementById('panel-' + tabName).classList.add('active');
+  }
 
-function resetSampleData() {
-  localStorage.removeItem('gl_donors');
-  localStorage.removeItem('gl_hospitals');
-  hospitals = [...DEFAULT_HOSPITALS];
-  donors = [...DEFAULT_DONORS];
-  populateHospitalSelect();
-  updateDispatch();
-  document.getElementById('syncLog').innerHTML = '↺ Đã khôi phục dữ liệu mẫu ban đầu.';
-  showToast('↺ Đã khôi phục dữ liệu mẫu!');
-}
+  function openModal(id) { document.getElementById(id).style.display = 'flex'; }
+  function closeModal(id) { document.getElementById(id).style.display = 'none'; }
 
-function runEmergencyDemo() {
-  switchTab('dispatch');
-  document.getElementById('hospitalSelect').value = hospitals[0].id;
-  document.getElementById('bloodFilter').value = 'O';
-  document.getElementById('statusFilter').value = 'READY';
-  document.getElementById('roleFilter').value = 'ALL';
-  setRadius(15);
-  showToast('🚨 DEMO: Cấp cứu cần máu nhóm O tại ' + hospitals[0].name + ' (Bán kính 15 km)');
-}
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.display = 'block';
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(() => { t.style.display = 'none'; }, 3200);
+  }
 
-function switchTab(tabName) {
-  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
-  document.getElementById('tab-' + tabName).classList.add('active');
-  document.getElementById('panel-' + tabName).classList.add('active');
-}
-
-function openModal(id) { document.getElementById(id).style.display = 'flex'; }
-function closeModal(id) { document.getElementById(id).style.display = 'none'; }
-
-function showToast(msg) {
-  const t = document.getElementById('toast');
-  t.textContent = msg;
-  t.style.display = 'block';
-  clearTimeout(window._toastTimer);
-  window._toastTimer = setTimeout(() => { t.style.display = 'none'; }, 3200);
-}
-
-window.onload = initMap;
+  window.onload = function() {
+    try {
+      localStorage.removeItem('gl_donors');
+      localStorage.removeItem('gl_hospitals');
+    } catch (e) {}
+    initMap();
+    loadFromCache();
+    loadAllSheets(false);
+  };
 </script>
 </body>
 </html>
