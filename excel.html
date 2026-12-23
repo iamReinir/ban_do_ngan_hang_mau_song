@@ -159,6 +159,7 @@
     </div>
   </div>
   <div class="header-actions">
+    <button class="btn btn-light" onclick="openSheetConfig()">⚙️ Đổi Sheet</button>
     <button class="btn btn-sync" onclick="loadAllSheets(true)">🔄 Tải lại từ Google Sheets</button>
     <button class="btn btn-demo" onclick="runEmergencyDemo()">⚡ Demo Khẩn cấp</button>
     <button class="btn btn-light" onclick="openModal('guideModal')">📘 Hướng dẫn</button>
@@ -276,6 +277,32 @@
   </div>
 </div>
 
+<!-- MODAL CẤU HÌNH GOOGLE SHEETS -->
+<div class="modal-backdrop" id="sheetConfigModal">
+  <div class="modal" style="max-width:560px;">
+    <div class="modal-header">
+      <h3 style="font-size:15px;">⚙️ Đổi đường dẫn Google Sheets</h3>
+      <button class="close-btn" onclick="closeModal('sheetConfigModal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:12.5px; color:#4b5563; margin-bottom:10px;">
+        Dán đường dẫn Google Sheets (dạng <code>https://docs.google.com/spreadsheets/d/.../edit</code>) đã bật chế độ <b>"Bất kỳ ai có đường liên kết đều có thể xem"</b>. Cấu hình này chỉ lưu trên trình duyệt của bạn.
+      </p>
+      <div class="form-group">
+        <label>Đường dẫn Google Sheets</label>
+        <input type="text" id="sheetUrlInput" placeholder="https://docs.google.com/spreadsheets/d/.../edit">
+      </div>
+      <p style="font-size:11.5px; color:#6b7280; margin-bottom:12px;">
+        Sheet cần có 2 trang tính: <b>1_Thanh_Vien_Hien_Mau</b> và <b>2_Co_So_Y_Te_Gia_Lai</b>.
+      </p>
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button class="btn btn-light" style="color:#1f2937; border-color:#d1d5db; background:#fff;" onclick="closeModal('sheetConfigModal')">Hủy</button>
+        <button class="btn btn-sync" onclick="saveSheetConfig()">💾 Lưu & Tải lại</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL HƯỚNG DẪN -->
 <div class="modal-backdrop" id="guideModal">
   <div class="modal">
@@ -310,7 +337,8 @@
   // ============================================================
   // CẤU HÌNH NGUỒN GOOGLE SHEETS (dữ liệu chỉ đọc từ Google Sheets)
   // ============================================================
-  const SHEET_ID = '1rcgNguU6F2F6v-vTDZffcNmBAKEk6aM-BPQ5vRwxW1E';
+  const DEFAULT_SHEET_ID = '1rcgNguU6F2F6v-vTDZffcNmBAKEk6aM-BPQ5vRwxW1E';
+  let SHEET_ID = localStorage.getItem('gl_sheet_id') || DEFAULT_SHEET_ID;
   const DONOR_SHEET_NAME = '1_Thanh_Vien_Hien_Mau';
   const HOSPITAL_SHEET_NAME = '2_Co_So_Y_Te_Gia_Lai';
   const CACHE_PREFIX = 'gl_sheet_cache_';
@@ -818,6 +846,39 @@
 
   function openModal(id) { document.getElementById(id).style.display = 'flex'; }
   function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+  function openSheetConfig() {
+    const savedUrl = localStorage.getItem('gl_sheet_url');
+    document.getElementById('sheetUrlInput').value = savedUrl || `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit`;
+    openModal('sheetConfigModal');
+  }
+
+  function saveSheetConfig() {
+    const rawUrl = document.getElementById('sheetUrlInput').value.trim();
+    const match = rawUrl.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+    const newId = match ? match[1] : (/^[a-zA-Z0-9-_]{20,}$/.test(rawUrl) ? rawUrl : '');
+    if (!newId) {
+      showToast('⚠️ Đường dẫn Google Sheets không hợp lệ!');
+      return;
+    }
+    try {
+      localStorage.setItem('gl_sheet_id', newId);
+      localStorage.setItem('gl_sheet_url', rawUrl);
+    } catch (e) {}
+
+    if (newId !== SHEET_ID) {
+      SHEET_ID = newId;
+      try {
+        localStorage.removeItem(CACHE_PREFIX + DONOR_SHEET_NAME);
+        localStorage.removeItem(CACHE_PREFIX + HOSPITAL_SHEET_NAME);
+      } catch (e) {}
+      donors = [];
+      hospitals = [];
+      renderAll();
+    }
+    closeModal('sheetConfigModal');
+    loadAllSheets(true);
+  }
 
   function showToast(msg) {
     const t = document.getElementById('toast');
